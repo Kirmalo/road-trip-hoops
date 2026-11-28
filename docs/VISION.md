@@ -248,5 +248,9 @@ level), replays of beaten city games from the map, the ramp retuned, 1.0.0 saves
   finale and era team three (suggested Overclock, Updraft, Halfcourt; or Glitch in for Overclock), R3 a CYBER /
   NATURAL card tag or none (suggested none), R4 static glow (suggested) or a pulse later. Era colors lime + violet
   with chrome on the parts, court NEON DOME, fast electro: first guesses kept.
+- Phase 12 check-in (`docs/phase12-summary.md` "Open for the owner"): Q1 how Chapter 4's challenges and finale feel,
+  Q2 Overclock's leg braces in his own kit (keep, brighter chrome, or a white / violet light line), Q3 what comes after
+  Legends (one-on-one, Legends cosmetics and the token ladder, an ALL-TIME game, single legends in Quick Game, or
+  something else), Q4 keep or retire the stand-in-only `--legends-test-four`. Also: the Escalate and Techno drive loops.
 - From the Phase 10 check-in, still open: Rooftop's cradle dunk is drawn as a windmill; keep it, or give it its own look
   (board P11-10)?

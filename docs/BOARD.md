@@ -192,6 +192,10 @@ Everything in "Tasks by wave" not marked DONE.
 ## Doing
 
 ## Review
+- **P12-31** Phase summary (lead): `docs/phase12-summary.md`, from VISION's Phase 12 rows, `docs/legends-plan.md`
+  and `docs/qa/phase12*.md`. What's new (the six legends, NEON DOME, FAST BREAK as tuned, Escalate, the 4th era team,
+  the ending), the Chapter 4 gate (72 stars or 48 tokens), the owner's calls, QA, known issues, and four questions for
+  the owner (Chapter 4's difficulty, Overclock's braces, what comes after Legends, `--legends-test-four`). No code changed
 - **P12-36** QA of the era team balance (qa): `docs/qa/phase12-quick-eras.md`, games on `44c7ca3`, the same game for
   game on `96bb720` (4 seeded A/B, whole logs identical). 1,460 `--autoplay` Hard games, all ended, no errors, 0
   shot-clock violations, every cell in the bands. NEW GENERATION vs the crews 54.5% on the gym, 58.5% on NEON DOME (200
@@ -634,7 +638,7 @@ name (P12-06), the music pick (P12-08).
 - **P12-30** | DONE | Final Phase 12 QA | qa-balance-tester | `docs/qa/phase12.md` | Every test mode passes; 200 `--autoplay`
   games in Phase 11's bands; Kings vs Runners both orders; `--trip-test` on every level; `--legends-test` on every
   level; release-ready or a bug list | P12-29 merged
-- **P12-31** | Phase summary and check-in | lead-producer | `docs/phase12-summary.md`, this board | What's new, how to try
+- **P12-31** | REVIEW | Phase summary and check-in | lead-producer | `docs/phase12-summary.md`, this board | What's new, how to try
   it on the tablet, known issues, 2-4 multiple-choice questions | P12-30 passes
 - **P12-32** | Publish | coordinator | `gh-pages` (build output only), `build/release/` (not in git) |
   `tools/build_web.sh --zip --publish` after a Playwright touch check of the web build, `tools/build_android.sh` (the
@@ -670,3 +674,5 @@ Chains to watch:
   draft cards or none; R4 static glow or a pulse later. Also the era colors and the numbers.
 - At owner check 2: the combo dribble, the court and its name, the music.
 - Still open from Phase 11: the Techno drive loop point (the owner listens).
+- At the Phase 12 check-in (`docs/phase12-summary.md`): Q1 Chapter 4's difficulty, Q2 Overclock's braces in his own
+  kit, Q3 what comes after Legends, Q4 keep or retire `--legends-test-four`; also listen to the Escalate loop.
