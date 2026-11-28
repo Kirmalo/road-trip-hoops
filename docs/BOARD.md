@@ -201,6 +201,15 @@ Everything in "Tasks by wave" not marked DONE.
   Swat: x1.5 always hits the 1.0 cap on Hard (36 of 36 blocked); proposal `SWAT_BLOCK_MULT` 1.3. The other three eras
   are the same as Phase 11 game for game (6 seeded games vs `c8e33ef`); 80-game shares GF 40.0 / Fathers 43.8 /
   Present 53.8%, pooled with Phase 11 50 / 46.5 / 58.5%. No bugs. Proposals only, nothing changed
+- **P12-30** Final Phase 12 QA (qa): `docs/qa/phase12.md`, build 96bb720. **Release-ready, no new bugs.** 270 Godot
+  runs, 0 script errors. Every self test passes (viewtest, twisttest, anim-test + fake-v2, startest, cosmetictest,
+  ratingtest, triptest-data + load, legendtest, titletest x4, backtest plain and 72, howto-shots 8/9). `--trip-test` on
+  all 4 levels plus the four-era drafts (next -> present -> fathers -> grand) all TRIP END. `--legends-test` on every
+  level, `--legends-test-four`, `--legends-chapter next`, forced losses all LEGENDS END; Hard and LEGEND reach LEGENDS
+  COMPLETE 84/84. 15 Chapter 4 `--challenge` games: goal lines right (0-1, score 4, 3 misses), all six signatures fire.
+  200 `--autoplay`: 61.1 shots, 53.0%, 9:38, OREB 25.8%, 2.9 interceptions, 0 shot-clock; BLUE 48.5% (SE 3.5), Kings
+  47.5%. Web build (not published): title, LEGENDS, a Chapter 4 challenge by touch, 0 console errors. P12-B1 fixed
+  (shots `docs/qa/shots/phase12/p12-30_*`)
 - **P12-29** (gameplay C): docs in step with Phase 12, every fact read from the merged code (6faf0bb). `CLAUDE.md`: the
   `next` row (gate 72 / 48, crew THE NEW GENERATION, `ERA4_NIGHT` / `ERA4_LIME`, `ui_color` #466e14, 74 / 14 / 66),
   24 legends and their ids, max tokens 84, the Chapter 4 challenges as tuned (0-1, `cool_misses` 3, `min` 4), the
@@ -622,7 +631,7 @@ name (P12-06), the music pick (P12-08).
 - **P12-29** | REVIEW | Docs | gameplay-programmer C | `CLAUDE.md`, `README.txt`, `CREDITS.md`, `docs/legends-plan.md` (as
   shipped), `docs/release/itch_page.md`, `scripts/title.gd` (`CREDITS_LIST` only), `scripts/story_text.gd` (stale
   numbers only) | Every fact read from the merged code; `--legendtest`, `--titletest` OK | all build tasks merged
-- **P12-30** | Final Phase 12 QA | qa-balance-tester | `docs/qa/phase12.md` | Every test mode passes; 200 `--autoplay`
+- **P12-30** | DONE | Final Phase 12 QA | qa-balance-tester | `docs/qa/phase12.md` | Every test mode passes; 200 `--autoplay`
   games in Phase 11's bands; Kings vs Runners both orders; `--trip-test` on every level; `--legends-test` on every
   level; release-ready or a bug list | P12-29 merged
 - **P12-31** | Phase summary and check-in | lead-producer | `docs/phase12-summary.md`, this board | What's new, how to try
