@@ -638,9 +638,9 @@ name (P12-06), the music pick (P12-08).
 - **P12-30** | DONE | Final Phase 12 QA | qa-balance-tester | `docs/qa/phase12.md` | Every test mode passes; 200 `--autoplay`
   games in Phase 11's bands; Kings vs Runners both orders; `--trip-test` on every level; `--legends-test` on every
   level; release-ready or a bug list | P12-29 merged
-- **P12-31** | REVIEW | Phase summary and check-in | lead-producer | `docs/phase12-summary.md`, this board | What's new, how to try
+- **P12-31** | DONE | Phase summary and check-in | lead-producer | `docs/phase12-summary.md`, this board | What's new, how to try
   it on the tablet, known issues, 2-4 multiple-choice questions | P12-30 passes
-- **P12-32** | Publish | coordinator | `gh-pages` (build output only), `build/release/` (not in git) |
+- **P12-32** | DONE | Publish | coordinator | `gh-pages` (build output only), `build/release/` (not in git) |
   `tools/build_web.sh --zip --publish` after a Playwright touch check of the web build, `tools/build_android.sh` (the
   debug APK; the signed one needs the owner's key) | P12-31, the merge onto the named branch
 
