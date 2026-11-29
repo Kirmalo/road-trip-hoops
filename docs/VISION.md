@@ -19,7 +19,7 @@ tablet with a joystick and two buttons.
 | Topic | Decision |
 |---|---|
 | Tone | Arcade-lite: real rules, exaggerated moves, fast pace |
-| Audience | Public release; free on itch.io first, Google Play decided later |
+| Audience | Public release on itch.io and Google Play: a free demo (three cities) and a paid full game ($2.99); see "Monetization (answers)" |
 | Main mode | Road Trip campaign |
 | Game format | Full court (as built now), first to 21 |
 | Scoring | Streetball: 1 point inside the arc, 2 beyond |
@@ -146,6 +146,7 @@ tablet with a joystick and two buttons.
 | Phase 12 era team balance (after P12-36) | Owner: keep everything as measured (`docs/qa/phase12-quick-eras.md`: the New Generation about 57% in Quick Game, the Grandfathers weakest on OLD GYM); Firewall's swat stays x1.5 (a sure block on Hard) |
 | Phase 12 music (check-in) | Owner: the Escalate loop and the Techno drive loop point both sound fine (may revisit). Next: a plan for basketball intelligence (bosses with unique playstyles, other players with style types) before the long-term money plan |
 | Phase 13 basketball intelligence (answers) | Owner: both: smarter CPU decisions for everyone (reads open teammates, takes good shots and avoids bad ones, helps on defense) AND per-player styles on top. Bosses: a unique playstyle each, style only (tendencies: where he shoots, how he attacks and defends), no signature move, no new art. Non-boss players: six fixed style types, SLASHER, SHOOTER, PLAYMAKER, POST, LOCKDOWN, ALL-AROUND, from his role and stats; a player keeps his type for good (points only make him better at it). Visible: a short tag on player cards (lineup, draft, recruit, CREW); a boss shows his playstyle name. Applies to opponent CPUs, your CPU teammates (a drafted boss plays his playstyle for you), Quick Game and Legends games (legends keep their signatures; their style from their shape). Difficulty: retune Easy / Normal / Hard / LEGEND and the trip ramp to today's win rates (smarter, not harder). Plan first (`docs/ai-plan.md`) for the owner before code |
+| Monetization (answers) | Owner: goal some side income, no ads, no in-app currency. Model: a free demo plus a one-time purchase, $2.99, built as two versions (a free demo build and a paid full build; no payment code in the game). Stores: itch.io (free demo + paid full download, web and APK) and Google Play (a free demo app and a paid app); no Steam or App Store for now. Demo: the first three cities (Hometown, Chicago, Memphis) with their story, the rest of the trip and Legends locked behind a GET THE FULL GAME screen. The full copy goes private: the repo becomes private (the owner still downloads the ZIP while signed in), the GitHub Pages site comes down, and the owner plays the full web build on a restricted itch.io page. Replaces the Phase 7 pay-what-you-want plan. Demo saves move to the full game with a transfer code (COPY SAVE in the demo, PASTE SAVE in the full game). Timing: after Phase 13. Plan: `docs/release/monetization-plan.md` |
 
 ## Technical constraints
 - Godot 4.3+ (GDScript), GL Compatibility renderer, 1280x720 landscape. See `CLAUDE.md` for code conventions.
