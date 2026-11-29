@@ -298,6 +298,28 @@ static func self_test() -> String:
 			"legends": LegendsData.legend_rows().duplicate(true)}
 	flag_override = FLAG_IGNORE
 	_test_unlocked = null
+	# P13-11: each era team player keeps his legend's style type (styles.gd, loaded at run time: his id is a known
+	# legend's, so type_of() reads his shape, never the ALL-AROUND fallback; the dict carries no type of its own)
+	var styles_path: String = "res://scripts/styles.gd"
+	var sty: GDScript = load(styles_path) as GDScript if ResourceLoader.exists(styles_path) else null
+	if sty == null or not sty.has_method("type_of") or not sty.has_method("type_from_shape"):
+		errs.append("types: %s missing or without type_of()" % styles_path)
+		sty = null
+	var check_types := func(tag: String) -> void:
+		if sty == null:
+			return
+		for id in ids():
+			var eid: String = str(id)
+			for p in team(eid).get("players", []):
+				var lid: String = str((p as Dictionary).get("id", ""))
+				var want_t: String = str(sty.call("type_from_shape", LegendsData.legend(lid).get("shape", {})))
+				var got_t: String = str(sty.call("type_of", lid))
+				if not LegendsData.is_legend_id(lid) or got_t != want_t:
+					errs.append("%s %s: %s is %s, his legend's shape type is %s" % [tag, eid, lid, got_t, want_t])
+				if (p as Dictionary).has("type") or (p as Dictionary).has("playstyle"):
+					errs.append("%s %s: %s carries a type of his own (%s)" % [tag, eid, lid,
+							str((p as Dictionary).get("type", (p as Dictionary).get("playstyle", "")))])
+	check_types.call("shipped types")
 	_check_rows(errs, "shipped")
 	var want_n: int = 0
 	for row in LegendsData.chapter_rows():
@@ -328,6 +350,7 @@ static func self_test() -> String:
 		if ids().size() != want_s or want_s < int(sc[1]):
 			errs.append("stand-in %s: %d era teams, want %d (%s)" % [ch, ids().size(), want_s, str(ids())])
 		_check_rows(errs, "stand-in " + ch)
+		check_types.call("stand-in %s types" % ch)
 		LegendsData.clear_test_data()
 	if not kept_data.is_empty():
 		LegendsData.set_test_data(kept_data)

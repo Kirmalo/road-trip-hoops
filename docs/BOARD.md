@@ -130,8 +130,14 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
 ### Wave 4
 - **P13-10** | TODO | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
   point of use via `Styles.value()`; `--style` test flag; `STYLES` line | P13-07, P13-08
-- **P13-11** | TODO | Legend and era team type checks | gameplay B | `scripts/era_teams.gd` (`self_test()`),
+- **P13-11** | REVIEW | Legend and era team type checks | gameplay B | `scripts/era_teams.gd` (`self_test()`),
   `scripts/legends.gd` (`self_test()`) | `--legendtest` holds the shape rule's 24 and the era teams | P13-01
+  - Note (P13-11): `Legends.self_test()` works the plan 2.4 rule out on its own from each shape and checks styles.gd's
+    `type_of()` / `type_from_shape()` / `tag()` / `tag_color()` and `EXPECTED_LEGENDS` against it (24 rows), then every
+    `CHAPTERS` row's stand-in (`stand_in_test_data()`): each copy a known legend of that row, typed by the rule, as his
+    source. `EraTeams.self_test()`: each era team player (shipped and the stand-ins) is a known legend with his shape's
+    type and no type key of his own. styles.gd loaded at run time. Broken copies (a rule edge, a shape, stand-ins
+    falling to ALL-AROUND, a type key on an era player) all fail `--legendtest`.
 
 ### Wave 5
 - **P13-12** | TODO | Boss playstyles wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | the boss-only

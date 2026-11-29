@@ -1090,6 +1090,92 @@ static func self_test() -> String:
 	# P12-03: four built chapters (the fourth row a stand-in, test data only), then the shipped rows again
 	_check_four_chapters(errs, trip_path)
 
+	# P13-11: every legend's style type from his rating shape (styles.gd, loaded at run time; plan 2.4, from the data,
+	# no chapter id): the rule worked out here on its own, styles.gd's type_of() / tag() / tag_color() and its approved
+	# table must all agree; then every stand-in chapter's copies typed by the same rule, each as his source legend
+	var styles_path: String = "res://scripts/styles.gd"
+	var sty: GDScript = load(styles_path) as GDScript if ResourceLoader.exists(styles_path) else null
+	_check(errs, sty != null and sty.has_method("type_of") and sty.has_method("type_from_shape"),
+			"types: %s missing or without type_of()" % styles_path)
+	if sty != null and sty.has_method("type_of") and sty.has_method("type_from_shape"):
+		var sc: Dictionary = sty.get_script_constant_map()
+		var flat_top: int = int(sc.get("FLAT_TOP", 10))
+		var approved: Dictionary = sc.get("EXPECTED_LEGENDS", {})
+		var type_names: Array = sc.get("TYPES", [])
+		# the rule (plan 2.4): flat = PLAYMAKER with finishing below 0, else ALL-AROUND; else the top offset, ties in
+		# the order defense, shooting, finishing, speed (finishing on top with speed below 0 is POST)
+		var rule := func(shape: Dictionary) -> String:
+			var top: int = -1000
+			for s in ["defense", "shooting", "finishing", "speed"]:
+				top = maxi(top, int(shape.get(s, 0)))
+			if top < flat_top:
+				return str(sc.get("PLAYMAKER", "")) if int(shape.get("finishing", 0)) < 0 else str(sc.get("ALL_AROUND", ""))
+			if int(shape.get("defense", 0)) == top:
+				return str(sc.get("LOCKDOWN", ""))
+			if int(shape.get("shooting", 0)) == top:
+				return str(sc.get("SHOOTER", ""))
+			if int(shape.get("finishing", 0)) == top and int(shape.get("speed", 0)) < 0:
+				return str(sc.get("POST", ""))
+			return str(sc.get("SLASHER", ""))
+		var kept_types: Dictionary = {}
+		if LegendsData.test_data_on():
+			kept_types = {"chapters": LegendsData.chapter_rows().duplicate(true),
+				"legends": LegendsData.legend_rows().duplicate(true)}
+		LegendsData.clear_test_data()
+		var all_ids: Array = LegendsData.legend_ids()
+		var shipped_types: Dictionary = {}
+		for lid in all_ids:
+			var l_id: String = str(lid)
+			var shape: Dictionary = LegendsData.legend(l_id).get("shape", {})
+			var want_t: String = str(rule.call(shape))
+			var got_t: String = str(sty.call("type_of", l_id))
+			shipped_types[l_id] = got_t
+			_check(errs, type_names.has(got_t) and got_t == want_t and str(sty.call("type_from_shape", shape)) == want_t,
+					"type of %s: %s, the shape rule says %s" % [l_id, got_t, want_t])
+			_check(errs, str(approved.get(l_id, "")) == want_t,
+					"type of %s: the shape rule says %s, the approved table %s" % [l_id, want_t, str(approved.get(l_id, "(none)"))])
+			if sty.has_method("tag"):
+				_check(errs, str(sty.call("tag", l_id)) == got_t, "tag of %s is not his type" % l_id)
+			var ch_crew: Dictionary = LegendsData.chapter(LegendsData.chapter_of(l_id)).get("crew", {})
+			if sty.has_method("tag_color") and ch_crew.get("ui_color", null) is Color:
+				_check(errs, sty.call("tag_color", l_id) == ch_crew["ui_color"], "tag of %s not in his chapter's color" % l_id)
+		_check(errs, all_ids.size() == LegendsData.LEGENDS.size() and approved.size() == all_ids.size(),
+				"types: %d legends in the chapters, %d rows, %d approved" % [all_ids.size(), LegendsData.LEGENDS.size(),
+				approved.size()])
+		# the stand-ins: every chapter row in turn, its copies against the first other built chapter's legends
+		var n_rows: int = 0
+		for row in LegendsData.CHAPTERS:
+			var ch: String = str(row.get("id", ""))
+			var src_ids: Array = []
+			for r2 in LegendsData.CHAPTERS:
+				if str(r2.get("id", "")) != ch and bool(r2.get("built", false)):
+					src_ids = r2.get("legends", [])
+					break
+			if src_ids.is_empty():
+				continue
+			n_rows += 1
+			LegendsData.set_test_data(LegendsData.stand_in_test_data(ch))
+			var copies: Array = LegendsData.legend_ids(ch)
+			var prefix: String = LegendsData.stand_in_prefix(ch)
+			_check(errs, copies.size() == src_ids.size(), "stand-in %s: %d copies for %d legends" % [ch, copies.size(),
+					src_ids.size()])
+			for i in mini(copies.size(), src_ids.size()):
+				var cid: String = str(copies[i])
+				var src_id: String = str(src_ids[i])
+				var c_shape: Dictionary = LegendsData.legend(cid).get("shape", {})
+				var c_type: String = str(sty.call("type_of", cid))
+				_check(errs, cid == prefix + str(i + 1) and LegendsData.is_legend_id(cid) and LegendsData.chapter_of(cid) == ch,
+						"stand-in %s: copy %d is %s, not a %s legend" % [ch, i, cid, ch])
+				_check(errs, c_type == str(rule.call(c_shape)) and c_type == str(sty.call("type_from_shape", c_shape)),
+						"stand-in %s: %s is %s, the shape rule says %s" % [ch, cid, c_type, str(rule.call(c_shape))])
+				_check(errs, c_type == str(shipped_types.get(src_id, "")),
+						"stand-in %s: %s is %s, his source %s is %s" % [ch, cid, c_type, src_id, str(shipped_types.get(src_id, ""))])
+			LegendsData.clear_test_data()
+		_check(errs, n_rows == LegendsData.CHAPTERS.size(), "types: %d stand-in rows of %d chapters" % [n_rows,
+				LegendsData.CHAPTERS.size()])
+		if not kept_types.is_empty():
+			LegendsData.set_test_data(kept_types)
+
 	# put everything back (the test trip file as it was, or none)
 	_remove_trip_files(trip_path)
 	if trip_had:
