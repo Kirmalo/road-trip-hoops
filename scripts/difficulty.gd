@@ -71,6 +71,13 @@ const ERA_TEAMS_PATH := "res://scripts/era_teams.gd"
 #   stamina_drain         stamina per second while sprinting (player.STAMINA_DRAIN; Q6 b, Hard on every level)
 # Offense tendencies read through value() too (P5-03; no level entry, so only a play style changes them):
 #   three_chance / pullup_chance / lob_chance / cut_chance / kick_chance   player.CPU_THREE_CHANCE ... CPU_KICK_CHANCE
+# P13-08 (owner Q4 a: Easy and Normal read the floor less well too; starting values, P13-14 retunes them). Read
+# brain only (the legacy brain never asks):
+#   read_strength  the handler's read (reads.gd shot_bar() / pass_beats_shot(); Hard 1.0 = the full read, lower
+#                  flattens the shot bar toward READ_WEAK_BAR and raises the pass edge: worse shot choices)
+#   help_react     seconds the team plan waits before a helper moves on a drive (defense.gd team_plan(); Hard 0).
+#                  The plan runs every main.READ_TICK 0.2 s, so it acts in whole ticks: plan 6.2's +0.1 / +0.2 would
+#                  both be one tick, hence Normal +0.2 (one tick) and Easy +0.4 (two)
 const LEVELS := {
 	NORMAL: {
 		"shot_quality_min": ["mul", 0.94],   # jumpers a bit off (Hard 1.05..1.25 -> ~0.99..1.18)
@@ -89,6 +96,8 @@ const LEVELS := {
 		"cross_beat_human": ["mul", 0.75],   # a CPU crossover beats a wrong-footed human 75% of the time (Hard: always)
 		"speed_mult": ["mul", 1.0],          # owner Q6: less sharp, not slower (Hard on every level)
 		"stamina_drain": ["mul", 1.0],
+		"read_strength": ["mul", 0.75],      # P13-08: a weaker read (plan 6.2 start)
+		"help_react": ["add", 0.2],          # P13-08: the help comes one plan tick (main.READ_TICK 0.2 s) late
 	},
 	EASY: {
 		"shot_quality_min": ["mul", 0.83],   # Hard 1.05..1.25 -> ~0.87..1.04
@@ -107,6 +116,8 @@ const LEVELS := {
 		"cross_beat_human": ["mul", 0.5],
 		"speed_mult": ["mul", 1.0],
 		"stamina_drain": ["mul", 1.0],
+		"read_strength": ["mul", 0.5],
+		"help_react": ["add", 0.4],          # two plan ticks late
 	},
 }
 
@@ -114,22 +125,63 @@ static var level := HARD              # survives reload_current_scene(); the sav
 static var _inited := false
 
 # P5-03: a trip game (Flow.match, board "Match config") may set its own level ("level": "normal"; "" or absent = the
-# saved level above) and a play style per team ("style": "inside" / "outside" / "balanced" / ""). The style
-# multiplies CPU tendency keys (Ratings.STYLES) after the level rule, for CPU_TEAM only. Quick Game (Flow.match
-# empty) has neither, so value() returns exactly what it did before.
-# (`match` is a GDScript keyword: always written Flow.match, with the dot.)
-const STYLE_TEAM := CPU_TEAM
-static var quick_styles: Array = []   # Quick Game: [blue style, red style] of the picked crews ("" = none)          # the only team a play style changes (board: "Play style (team 1 only)")
+# saved level above) and a play style per team ("style": "inside" / "outside" / "balanced" / ""). Quick Game
+# (Flow.match empty) uses the picked crews' styles (quick_styles). (`match` is a GDScript keyword: always written
+# Flow.match, with the dot.)
+# How the style acts depends on the brain (P13-08, owner Q2 a):
+#   legacy brain (player.gd ai_legacy, --ai-legacy): today's rule exactly: Ratings.style_mult(), full strength, team 1
+#                only (STYLE_TEAM), after the level rule;
+#   read brain:  the crew lean, Ratings.lean_mult() (CREW_LEAN of the style's push), on both teams' crews, after the
+#                level rule (which stays team 1 only). Later the player's type goes on top (styles.gd, P13-10).
+const STYLE_TEAM := CPU_TEAM          # the only team a play style changes on the legacy brain
+const BRAIN_TEAM := -1                # value()'s `legacy` default: the team's brain (legacy only when all 3 slots are)
+const BRAIN_READ := 0                 # the caller's player is on the read brain
+const BRAIN_LEGACY := 1               # the caller's player is on the legacy brain
+const PLAYER_PATH := "res://scripts/player.gd"   # Player.legacy_for(), the one --ai-legacy parser (loaded at run time)
+static var quick_styles: Array = []   # Quick Game: [blue style, red style] of the picked crews ("" = none)
+static var _team_legacy: Array = []   # [team 0, team 1]: all 3 slots on the legacy brain (filled once per run)
 
-# The level's value for `key`, given today's (Hard) value. Hard, and the human's team on any level, get hard_value;
-# then team 1's play style (if any) multiplies it.
-static func value(team: int, key: String, hard_value: float) -> float:
-	if team != CPU_TEAM:
-		return hard_value
-	var v: float = _level_value(effective_level(), key, hard_value)
-	if team == STYLE_TEAM:
-		v *= Ratings.style_mult(team_style(team), key)
-	return v
+# The level's value for `key`, given today's (Hard) value. The level rule acts on team 1 only (Hard, and the human's
+# team on any level, get hard_value); then the team's style: see above. `legacy` says which brain the caller's player
+# runs (BRAIN_READ / BRAIN_LEGACY); the default BRAIN_TEAM takes the team's (value_for() passes the player's own).
+static func value(team: int, key: String, hard_value: float, legacy: int = BRAIN_TEAM) -> float:
+	var old: bool = legacy == BRAIN_LEGACY or (legacy == BRAIN_TEAM and team_legacy(team))
+	if old:   # today's code path, unchanged (Phase 12 byte for byte)
+		if team != CPU_TEAM:
+			return hard_value
+		var v: float = _level_value(effective_level(), key, hard_value)
+		if team == STYLE_TEAM:
+			v *= Ratings.style_mult(team_style(team), key)
+		return v
+	var w: float = hard_value
+	if team == CPU_TEAM:
+		w = _level_value(effective_level(), key, hard_value)
+	return w * Ratings.lean_mult(team_style(team), key)
+
+# value() for one player (anything with `team` and `ai_legacy`, player.gd): his own brain, so a legacy slot in a
+# mixed team (--ai-legacy 0) keeps today's numbers exactly
+static func value_for(p, key: String, hard_value: float) -> float:
+	var t: int = int(p.team)
+	var lg: bool = bool(p.ai_legacy)
+	return value(t, key, hard_value, BRAIN_LEGACY if lg else BRAIN_READ)
+
+# true when all 3 of team's slots run the legacy brain (--ai-legacy both / blue / red / every slot); read once per run
+static func team_legacy(team: int) -> bool:
+	if _team_legacy.is_empty():
+		var out: Array = [false, false]
+		var ps: GDScript = null
+		if ResourceLoader.exists(PLAYER_PATH):
+			ps = load(PLAYER_PATH) as GDScript
+		if ps != null and ps.has_method("legacy_for"):
+			for t in 2:
+				out[t] = bool(ps.call("legacy_for", t, 0)) and bool(ps.call("legacy_for", t, 1)) \
+						and bool(ps.call("legacy_for", t, 2))
+		_team_legacy = out
+	return team >= 0 and team < _team_legacy.size() and bool(_team_legacy[team])
+
+# a level's value for key (any team, no style): --ratingtest prints the P13-08 keys with it
+static func level_value(lv: int, key: String, hard_value: float) -> float:
+	return _level_value(lv, key, hard_value)
 
 static func _level_value(lv: int, key: String, hard_value: float) -> float:
 	if lv == HARD or lv == LEGEND:   # LEGEND plays the Hard values; its edge is rating_bonus()

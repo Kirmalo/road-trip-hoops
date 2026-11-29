@@ -114,8 +114,16 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
 ### Wave 3
 - **P13-07** | TODO | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
   backcourt part of `handler_ai()`) | spots, drift, back-door read, push or pull out; legacy exact | P13-04
-- **P13-08** | TODO | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
+- **P13-08** | REVIEW | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
   `read_strength` / `help_react` (Q4), the crew lean (Q2); `--ratingtest` OK | P13-04, P13-05
+  REVIEW: `LEVELS` keys `read_strength` (Normal x0.75, Easy x0.5) and `help_react` (Normal +0.2 s, Easy +0.4 s: the
+  plan ticks every 0.2 s, so plan 6.2's +0.1 / +0.2 would both be one tick); Hard and LEGEND 1.0 / 0. Crew lean
+  (Q2 a, plan part 4 "every crew that has one"): `Ratings.lean_mult()` = 1 + (m - 1) x `CREW_LEAN` 0.5, on both
+  teams' crews on the read brain; the legacy brain keeps today's full style on team 1 only. `Difficulty.value()`
+  takes an optional brain (default: the team's, legacy when all 3 slots are), `value_for(p, ...)` the player's own.
+  `--ratingtest` prints the lean table and the level keys (OK). Seeded `--ai-legacy both` byte for byte with 584b13e
+  (Quick Game plain and styled, Memphis boss game on Easy, `--humantest`, a challenge). The readers (one line each
+  in player.gd / defense.gd) are not wired: the exact lines are in the report for the coordinator to route.
 - **P13-09** | TODO | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
   bad shots halved, helps, closeouts, legacy byte for byte, `--ai-cost` | P13-04, P13-05 merged
 

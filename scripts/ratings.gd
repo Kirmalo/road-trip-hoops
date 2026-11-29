@@ -30,7 +30,8 @@ const STAM_SPAN := 0.25           # drain x (1 - 0.25 f), refill x (1 + 0.25 f):
 const STATS := ["speed", "shooting", "finishing", "defense", "stamina"]   # the five a player raises with points
 const DERIVED := ["steal", "block"]                                      # from defense + the player's bias
 
-# Play style (team 1 only; P5-03 applies it inside Difficulty.value() after the level rule). Each style is a small
+# Play style (P5-03 applies it inside Difficulty.value() after the level rule; team 1 only on the legacy brain, both
+# teams at CREW_LEAN strength on the read brain since P13-08). Each style is a small
 # table of multipliers on CPU tendency keys; a key missing from the table = 1.0 (no change). "balanced" and "" = no
 # change at all, so Quick Game is untouched. Keys and where they are read:
 #   three_chance   player.CPU_THREE_CHANCE    pullup_chance  player.CPU_PULLUP_CHANCE
@@ -58,6 +59,13 @@ const STYLES := {
 	},
 	"balanced": {},
 }
+# P13-08 (owner Q2 a, docs/ai-plan.md part 4): with every player on his own type the crew's style is only a lean on
+# top: each multiplier m above acts as 1 + (m - 1) x CREW_LEAN (lean_mult()), on every crew that has a style (both
+# teams). The legacy brain (--ai-legacy) keeps style_mult(): today's full table, team 1 only (difficulty.gd).
+const DIFFICULTY_PATH := "res://scripts/difficulty.gd"   # --ratingtest prints its level keys (loaded at run time)
+const READ_STRENGTH_FULL := 1.0   # read_strength on Hard: the full read (reads.gd's default)
+const HELP_REACT_NONE := 0.0      # help_react on Hard: no extra wait before the helper moves
+const CREW_LEAN := 0.5            # share of a style's push the crew lean keeps (1.0 = today's full style, 0 = none)
 
 # -1..+1 for a rating (clamped to 0-100)
 static func f(rating: int) -> float:
@@ -112,6 +120,14 @@ static func get_rating(ratings: Dictionary, stat: String) -> int:
 static func style_mult(style: String, key: String) -> float:
 	var table: Dictionary = STYLES.get(style, {})
 	return float(table.get(key, 1.0))
+
+# P13-08: the crew lean for a CPU tendency key: the style's multiplier at CREW_LEAN strength; exactly 1.0 for no style,
+# "balanced", or a key the style doesn't list
+static func lean_mult(style: String, key: String) -> float:
+	var table: Dictionary = STYLES.get(style, {})
+	if not table.has(key):
+		return 1.0
+	return 1.0 + (float(table[key]) - 1.0) * CREW_LEAN
 
 # -- --ratingtest: prints the stat table on today's base values and checks rating 50 = 1.0 for every stat.
 # Returns true when every check passes. The base values are read from player.gd / main.gd at run time.
@@ -172,7 +188,58 @@ static func self_test() -> bool:
 		print("RATINGTEST style %-9s %s" % [style, ", ".join(parts) if parts.size() > 0 else "(no change)"])
 	if style_mult("", "three_chance") != 1.0 or style_mult("balanced", "lob_chance") != 1.0:
 		ok = false
+	# P13-08: the crew lean (CREW_LEAN of each style's push) and the level keys of the reads
+	var lean_ok := true
+	for style in STYLES:
+		var t2: Dictionary = STYLES[style]
+		var parts2: Array = []
+		for k in t2:
+			var full: float = float(t2[k])
+			var lm: float = lean_mult(str(style), str(k))
+			parts2.append("%s x%.3f" % [k, lm])
+			if absf(lm - (1.0 + (full - 1.0) * CREW_LEAN)) > 0.000001 or (full > 1.0) != (lm > 1.0) or absf(lm - 1.0) > absf(full - 1.0):
+				lean_ok = false
+		print("RATINGTEST lean  %-9s %s" % [style, ", ".join(parts2) if parts2.size() > 0 else "(no change)"])
+	if lean_mult("", "three_chance") != 1.0 or lean_mult("balanced", "lob_chance") != 1.0 or lean_mult("inside", "no_key") != 1.0:
+		lean_ok = false
+	print("RATINGTEST lean x%.2f: %s" % [CREW_LEAN, "ok" if lean_ok else "WRONG"])
+	if not lean_ok:
+		ok = false
+	var lv_ok: bool = _level_keys_test()
+	print("RATINGTEST level keys: %s" % ("ok" if lv_ok else "WRONG"))
+	if not lv_ok:
+		ok = false
 	print("RATINGTEST %s" % ("OK" if ok else "FAILED"))
+	return ok
+
+# P13-08: prints read_strength and help_react on every level (difficulty.gd, loaded at run time: it preloads this
+# script). Hard and LEGEND must be today's reads exactly (1.0 and 0 s); Normal and Easy weaker, never stronger, and
+# Easy at least as weak as Normal.
+static func _level_keys_test() -> bool:
+	if not ResourceLoader.exists(DIFFICULTY_PATH):
+		return false
+	var d: GDScript = load(DIFFICULTY_PATH) as GDScript
+	if d == null or not d.has_method("level_value"):
+		return false
+	var ok := true
+	var rs: Array = []
+	var hr: Array = []
+	var names: Array = d.get_script_constant_map().get("NAMES", [])
+	for lv in names.size():
+		var r: float = float(d.call("level_value", lv, "read_strength", READ_STRENGTH_FULL))
+		var h: float = float(d.call("level_value", lv, "help_react", HELP_REACT_NONE))
+		rs.append(r)
+		hr.append(h)
+		print("RATINGTEST level %-7s read_strength %.2f  help_react +%.2f s" % [str(names[lv]), r, h])
+		if r < 0.0 or r > READ_STRENGTH_FULL or h < HELP_REACT_NONE:
+			ok = false
+	if rs.size() == 4:
+		if rs[2] != READ_STRENGTH_FULL or rs[3] != READ_STRENGTH_FULL or hr[2] != HELP_REACT_NONE or hr[3] != HELP_REACT_NONE:
+			ok = false   # Hard and LEGEND play today's reads
+		if rs[0] > rs[1] or hr[0] < hr[1]:
+			ok = false   # Easy reads no better than Normal
+	else:
+		ok = false
 	return ok
 
 static func _consts(path: String) -> Dictionary:
