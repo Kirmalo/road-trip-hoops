@@ -127,10 +127,15 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   P13-21
 
 ### Ball call (owner Q3: a wide-open CPU teammate calls for the ball, visual only)
-- **P13-23** | TODO | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
+- **P13-23** | REVIEW | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
   / `.gif` | 3-4 original looks drawn in the game's style (no new player frames needed unless one look asks for
   it): e.g. a BALL! comic bubble, a raised-hand flash, a team-color pulse ring, an arrow at the screen edge when he
   is off screen; shown over a real game shot; the owner picks one | check 0
+  - P13-23 note: preview done, for the owner to pick: A BALL! BUBBLE (comic bubble, BALL! in team color, pops),
+    B HAND UP (a raised open-hand glyph overlay that waves, team-color cuff, motion lines), C PULSE RING (team-color
+    rings pulse out under his feet, a small arrow bounces over his head), D EDGE TAG + ! (off screen a team-color tag
+    with a ball at the screen edge points at him; on screen a round ! badge). Over shot_1 (BLUE) and shot_5 (RED),
+    1:1; no game code.
 - **P13-24** | TODO | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
   that he is wide open from `reads.gd` | the owner's pick, only while the human holds the ball, never in the sim;
   shots on gym and NEON DOME, left-handed too | P13-23 picked, P13-07
