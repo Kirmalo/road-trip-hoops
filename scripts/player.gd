@@ -8,6 +8,7 @@ const View = preload("res://scripts/view.gd")               # projection (Phase 
 const Ratings = preload("res://scripts/ratings.gd")         # stat -> gameplay multipliers (P5; rating 50 = 1.0)
 const Twists = preload("res://scripts/twists.gd")           # Phase 6 city twists (speed, turbo, stamina, wet grip)
 const Sheets = preload("res://scripts/sheets.gd")           # sprite sheet formats v1 / v2 (P6-05; drawing only)
+const Reads = preload("res://scripts/reads.gd")             # P13-04: the read layer (static, pure: shot value, pass safety, lanes)
 
 var game
 var team := 0
@@ -310,6 +311,12 @@ var hand_switch_t := 0.0          # seconds the nearest defender has been on the
 var cpu_side := 0.0               # CPU: sidestep side committed to after a crossover
 var cpu_side_t := 0.0
 var _call_held := false           # CPU handler is holding the ball for the human's live call (counted once per call)
+var ai_legacy := false            # P13-04: this player runs the Phase 12 CPU brain (AI_LEGACY_FLAG), set in setup()
+var _read_reset_t := 0.0          # P13-04: seconds left in a reset (dribbling back out, away from a rim protector)
+var _read_reset_cd := 0.0         # seconds before another reset
+var _read_reset_to := Vector2.ZERO
+var _read_opps: Array = []        # reused: opponent positions for the reads (no per-decision allocation)
+var _read_blocks: Array = []      # ... and their block ratings, same order
 
 # ---- pump fake (P2-06; owner Q2: only away from the rim, where the shot meter shows) ----
 const PUMP_TAP_MAX := 0.15        # human: A released this soon after the meter started = pump fake (human_input.SHORT_TAP_MAX)
@@ -454,6 +461,23 @@ const CLOSEOUT_TRAIL_DOT := -0.3  # a defender further behind me than this (cosi
 const CPU_CALL_HOLD_CLOCK := 5.0  # ... unless the shot clock is under this (then he plays on)
 const PUMP_COOLDOWN := 0.8        # seconds from one pump fake's start before another fake (a quick tap then does nothing)
 
+# ---- P13-04 handler reads (docs/ai-plan.md 1.2; the math is scripts/reads.gd). Every CPU handler, both teams, never
+# the human. AI_LEGACY_FLAG turns them off for some players: `both` / `all`, `blue`, `red`, `none`, or slots (0-5 =
+# team x 3 + index, so `0` is BLUE player 0, the human's slot; or `b0`..`b2`, `r0`..`r2`), comma separated. A legacy
+# player runs exactly the Phase 12 chain (no extra roll, no new stat) ----
+const AI_LEGACY_FLAG := "--ai-legacy"
+const READ_VETO_CLOCK := 6.0         # under this many seconds on the shot clock no jumper is vetoed (the bar is off)
+const READ_BETTER_PASS_CHANCE := 0.6 # a jumper clears the bar but a teammate's look is clearly better: chance he passes
+const READ_VETO_PASS_CHANCE := 0.5   # a vetoed jumper: chance he looks for a teammate worth more than his shot now
+const READ_PASS_SAFE_MIN := 0.75     # Reads.pass_safety() a read pass needs (1 = nobody near the line)
+const READ_SETTLE_LANE := 0.7        # Reads.drive_lane() under this with a rim protector waiting (not beaten): settle
+const READ_RESET_MIN_FT := 10.0      # a reset only from this far from the rim ...
+const READ_RESET_MAX_FT := 20.0      # ... to this far (further out he is not driving at the protector yet)
+const READ_RESET_CLOCK := 10.0       # ... with at least this many seconds on the shot clock
+const READ_RESET_CHANCE := 0.5       # chance per decision he resets (else the chain goes on: pull-up, kick-out, ...)
+const READ_RESET_TIME := 1.2         # seconds he dribbles back out to the top or a wing (no sprint)
+const READ_RESET_CD := 5.0           # seconds before he resets again
+
 # ---- alley-oop (P2-09; owner Q5: automatic. The lob rule itself is ball.is_lob_target) ----
 const ALLEY_JUMP_TIME := 0.6      # seconds in the air for an alley-oop dunk
 const ALLEY_JUMP_PX := 36.0       # its jump height (a normal dunk is DUNK_JUMP_PX)
@@ -573,6 +597,7 @@ func setup(g, t: int, i: int, tex: Texture2D, pdict: Dictionary = {}) -> void:
 	facing = 0.0 if team == 0 else PI
 	sprite.rotation = facing
 	humantest = OS.get_cmdline_user_args().has("--humantest")
+	ai_legacy = legacy_for(t, i)
 	def = Defense.new(self, g)
 	ratings = (RATINGS_BY_INDEX[i] as Dictionary).duplicate()
 	_apply_pdict(pdict)
@@ -607,6 +632,26 @@ func _apply_pdict(pdict: Dictionary) -> void:
 			ratings["steal"] = Ratings.derived(dfn, int(pdict.get("steal_bias", 0)))
 		if not r.has("block"):
 			ratings["block"] = Ratings.derived(dfn, int(pdict.get("block_bias", 0)))
+
+# P13-04 (test flag AI_LEGACY_FLAG): does team t's player i run the Phase 12 CPU brain? Without the flag nobody does.
+# Values: both / all, blue, red, none, or slots (0-5 = t x 3 + i; b0..b2, r0..r2), comma separated
+static func legacy_for(t: int, i: int) -> bool:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var v := ""
+	for k in args.size():
+		if args[k].begins_with(AI_LEGACY_FLAG + "="):
+			v = args[k].get_slice("=", 1)
+		elif args[k] == AI_LEGACY_FLAG and k + 1 < args.size():
+			v = args[k + 1]
+	for tok in v.to_lower().split(",", false):
+		var w: String = tok.strip_edges()
+		if w == "both" or w == "all" or (w == "blue" and t == 0) or (w == "red" and t == 1):
+			return true
+		if w.is_valid_int() and int(w) == t * 3 + i:
+			return true
+		if w.length() == 2 and w[1].is_valid_int() and int(w[1]) == i and ((w[0] == "b" and t == 0) or (w[0] == "r" and t == 1)):
+			return true
+	return false
 
 # test only (SIG_TEST_FLAG): BLUE player `index` plays this signature move (any id; his sheet stays his own, so the
 # extra frames show only on a sheet that carries them). Prints SIGNATURE TEST BLUE <i> <id>
@@ -2126,6 +2171,7 @@ func ai(delta: float) -> void:
 	var my_hoop: Vector2 = game.attack_hoop(team)
 	if not has_ball():
 		_cpu_had_ball = false
+		_read_reset_t = 0.0   # P13-04: a reset ends with the ball
 		if not (ball.state == ball.PASS and ball.receiver == self):
 			kick_catch = false
 
@@ -2440,6 +2486,15 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		return
 	# drive to the rim, sidestepping a defender who is in the way
 	target = hoop + Vector2(game.inward(hoop) * 3.0 * FT, 0)
+	var resetting: bool = false
+	if not ai_legacy:
+		_read_reset_cd = maxf(0.0, _read_reset_cd - delta)
+		if _read_reset_t > 0.0 and cpu_drive_t <= 0.0:
+			_read_reset_t = maxf(0.0, _read_reset_t - delta)
+			resetting = true
+			target = _read_reset_to   # P13-04: back out to the top or a wing, away from the rim protector
+		else:
+			_read_reset_t = 0.0
 	var d: Vector2 = to_hoop.normalized()
 	var guard = game.nearest_opponent(self)
 	var open_ft := 99.0
@@ -2449,7 +2504,7 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		var r: Vector2 = guard.position - position
 		open_ft = r.length() / FT
 		guard_behind = r.dot(d) <= 0.0
-		if open_ft < 5.0 and r.dot(d) > 0.0:
+		if open_ft < 5.0 and r.dot(d) > 0.0 and not resetting:
 			var side := 1.0 if d.cross(r) > 0.0 else -1.0
 			if cpu_side_t > 0.0:
 				side = cpu_side   # keep going the way the crossover went
@@ -2463,6 +2518,8 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 	if fast_break or (open_ft > (TOP_GEAR_CPU_OPEN_FT if signature == SIG_TOP_GEAR else 6.0) and dist_ft > 8.0 \
 			and lane_open(hoop)):
 		cpu_turbo_want = true   # (P12-17: the top gear man takes a smaller opening)
+	if resetting:
+		cpu_turbo_want = false   # P13-04: a reset is no sprint
 	# the human called for the ball: no new shot, pass or move until the call is answered or ends
 	if cpu_call_hold():
 		return
@@ -2497,6 +2554,9 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 	var p: float = game.shot_probability(self, 1.0)
 	var three: bool = game.is_three(position, hoop)
 	var three_set: bool = three and game.is_three(position + velocity * CPU_THREE_LEAD, hoop)
+	if not ai_legacy:
+		_read_decide(hoop, dist_ft, open_ft, guard_behind, step_side, d, p, three, three_set)
+		return
 	if dist_ft < CPU_FINISH_FT:
 		start_shot()
 	elif game.shot_clock < CPU_CLOCK_SHOOT and dist_ft < CPU_CLOCK_SHOOT_FT:
@@ -2554,6 +2614,148 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 				best = mate
 		if best != null:
 			game.do_pass(self, best)
+
+# ---------------- P13-04 handler reads ----------------
+
+# The handler's decision with the reads on: today's chain in today's order (the signature shots and rim moves as
+# they are, never vetoed), but a jumper must clear the shot bar (Reads.shot_bar(): its value to this game, the clock's
+# urgency; nothing is vetoed under READ_VETO_CLOCK), a clearly better teammate gets the ball instead, a drive at a
+# rim protector who waits may reset, and the last pass goes by pass value through a checked lane.
+func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: bool, step_side: float, d: Vector2,
+		p: float, three: bool, three_set: bool) -> void:
+	var urg: float = Reads.urgency(game.shot_clock, game.shot_clock_length())
+	var need_pts: int = _read_need()
+	var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), Reads.points_of(three), need_pts)
+	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK or Reads.clears_bar(my_v, urg)
+	if dist_ft < CPU_FINISH_FT:
+		start_shot()
+	elif game.shot_clock < CPU_CLOCK_SHOOT and dist_ft < CPU_CLOCK_SHOOT_FT:
+		start_shot()
+	elif try_cpu_lob():
+		pass   # alley-oop lob to a cutter
+	elif signature == SIG_POP and _cpu_catch_t <= POP_CATCH_T and dist_ft > LAYUP_RANGE and dist_ft <= CPU_THREE_MAX_FT \
+			and game.rng.randf() < POP_CPU_CHANCE:
+		game.stat("cpu_pops_t%d" % team)
+		start_shot()   # P11-17: the pick-and-pop catch-and-shoot
+		cpu_three_try = shooting and three
+	elif signature == SIG_HOOK and dist_ft > LAYUP_RANGE and dist_ft <= HOOK_MAX_FT and open_ft < HOOK_CPU_GUARD_FT \
+			and game.rng.randf() < HOOK_CPU_CHANCE:
+		game.stat("cpu_hooks_t%d" % team)
+		start_shot()   # P9-20: the hook over the man on him
+	elif signature == SIG_FADEAWAY and dist_ft > LAYUP_RANGE and dist_ft <= FADE_MAX_FT and not three \
+			and open_ft < FADE_CPU_GUARD_FT and game.rng.randf() < FADE_CPU_CHANCE:
+		game.stat("cpu_fadeaways_t%d" % team)
+		start_shot()   # P10-17: the fadeaway over the man on him
+	elif _read_try_reset(hoop, dist_ft):
+		pass   # back out and swing it: the rim protector waits
+	elif step_side != 0.0 and open_ft < CPU_CROSS_FT and dist_ft > LAYUP_RANGE and cross_cd <= 0.0 \
+			and not lane_open(hoop) and game.rng.randf() < _cpu_cross_chance():
+		cpu_side = -step_side
+		cpu_side_t = CPU_CROSS_COMMIT
+		start_crossover((d * 0.4 - d.orthogonal() * cpu_side).normalized(), "cross")
+	elif step_side != 0.0 and open_ft < CPU_PUMP_FT and dist_ft > LAYUP_RANGE + 1.0 and dist_ft <= CPU_PUMP_MAX_FT \
+			and since_fake > 2.0 * PUMP_SCORE_WINDOW and game.rng.randf() < CPU_PUMP_CHANCE:
+		start_cpu_pump_fake()
+	elif dist_ft >= CPU_PULLUP_MIN_FT and dist_ft <= CPU_PULLUP_MAX_FT and not three \
+			and (open_ft >= CPU_PULLUP_ROOM_FT or guard_behind) and game.rng.randf() < Difficulty.value(team, "pullup_chance", CPU_PULLUP_CHANCE):
+		_read_jumper(hoop, my_v, bar_ok, need_pts, "pullups_t%d" % team)
+	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else 0.0) \
+			and open_ft >= CPU_THREE_OPEN_FT \
+			and game.rng.randf() < Difficulty.value(team, "three_chance", CPU_THREE_CHANCE) * Twists.value("long_shot_mult", 1.0):
+		if _read_jumper(hoop, my_v, bar_ok, need_pts, "cpu_threes"):
+			cpu_three_try = shooting
+	elif dist_ft <= CPU_KICK_MAX_FT and (open_ft < CPU_KICK_PRESSURE_FT or not lane_open(hoop)) and try_cpu_kickout():
+		pass   # kick-out to an open shooter beyond the arc
+	elif p > CPU_GOOD_SHOT_P and open_ft > CPU_GOOD_SHOT_OPEN_FT and game.rng.randf() < CPU_GOOD_SHOT_CHANCE:
+		_read_jumper(hoop, my_v, bar_ok, need_pts, "")
+	elif open_ft > CPU_OPEN_SHOT_FT and dist_ft < CPU_OPEN_SHOT_RANGE and game.rng.randf() < CPU_OPEN_SHOT_CHANCE:
+		_read_jumper(hoop, my_v, bar_ok, need_pts, "")
+	elif game.rng.randf() < (NO_LOOK_CPU_PASS if signature == SIG_NO_LOOK else CPU_PASS_CHANCE):
+		var mate = _read_best_pass(hoop, need_pts)
+		if mate != null and _read_pass_val > my_v:
+			_read_pass(mate)
+
+# A jumper the chain chose. Under the bar: vetoed (read_vetoes), and maybe a teammate worth more gets it. Over the
+# bar: a teammate clearly better (Reads.pass_beats_shot()) may get it instead, else he shoots. True when he shot.
+func _read_jumper(hoop: Vector2, my_v: float, bar_ok: bool, need_pts: int, stat_key: String) -> bool:
+	if not bar_ok:
+		game.stat("read_vetoes_t%d" % team)
+		var vm = _read_best_pass(hoop, need_pts)
+		if vm != null and _read_pass_val > my_v and game.rng.randf() < READ_VETO_PASS_CHANCE:
+			_read_pass(vm)
+		return false
+	var bm = _read_best_pass(hoop, need_pts)
+	if bm != null and Reads.pass_beats_shot(my_v, _read_pass_val) and game.rng.randf() < READ_BETTER_PASS_CHANCE:
+		_read_pass(bm)
+		return false
+	if stat_key != "":
+		game.stat(stat_key)
+	start_shot()
+	return shooting
+
+# Points my team still needs (rules.gd target and win-by; at least 1)
+func _read_need() -> int:
+	var wb: int = game.rules.WIN_BY
+	var tgt: int = game.rules.target
+	return Reads.need(tgt, int(game.score[team]), int(game.score[1 - team]), wb)
+
+# The opponents' positions and block ratings into the reused arrays
+func _read_fill_opps() -> void:
+	_read_opps.clear()
+	_read_blocks.clear()
+	for o in game.teams[1 - team]:
+		_read_opps.append(o.position)
+		_read_blocks.append(o.rating("block"))
+
+# The teammate with the best Reads.pass_value() through a lane at least READ_PASS_SAFE_MIN safe (in the frontcourt,
+# on his feet), or null; his value in _read_pass_val. Ties: the lower index.
+var _read_pass_val := 0.0
+func _read_best_pass(hoop: Vector2, need_pts: int):
+	_read_fill_opps()
+	var best = null
+	_read_pass_val = -1.0
+	for mate in game.teams[team]:
+		if mate == self or not game.in_frontcourt(mate.position, team) or mate.is_airborne():
+			continue
+		var safe: float = Reads.pass_safety(position, mate.position, _read_opps)
+		if safe < READ_PASS_SAFE_MIN:
+			continue
+		var mv: float = Reads.shot_value(game.shot_probability(mate, Reads.READ_QUALITY),
+				Reads.points_of(game.is_three(mate.position, hoop)), need_pts)
+		var pv: float = Reads.pass_value(mv, safe)
+		if pv > _read_pass_val:
+			_read_pass_val = pv
+			best = mate
+	return best
+
+func _read_pass(mate) -> void:
+	game.stat("read_passes_t%d" % team)
+	game.do_pass(self, mate)
+
+# Settle on a rim protector who waits (Reads.drive_lane() under READ_SETTLE_LANE, he is not beaten) with clock to
+# spare: back out to the nearest of the top and the wings for READ_RESET_TIME and swing it (read_resets)
+func _read_try_reset(hoop: Vector2, dist_ft: float) -> bool:
+	if _read_reset_cd > 0.0 or cpu_drive_t > 0.0 or dist_ft < READ_RESET_MIN_FT or dist_ft > READ_RESET_MAX_FT \
+			or game.shot_clock < READ_RESET_CLOCK:
+		return false
+	_read_fill_opps()
+	if Reads.rim_protector(hoop, _read_opps) < 0:
+		return false
+	if Reads.drive_lane(position, hoop, _read_opps, _read_blocks) >= READ_SETTLE_LANE:
+		return false
+	if game.rng.randf() >= READ_RESET_CHANCE:
+		return false
+	var best_d := INF
+	for k in [0, 1, 2]:
+		var sp: Vector2 = spaced_spot(hoop, spot_pos(hoop, k))
+		var dd: float = sp.distance_to(position)
+		if dd < best_d:
+			best_d = dd
+			_read_reset_to = sp
+	_read_reset_t = READ_RESET_TIME
+	_read_reset_cd = READ_RESET_CD
+	game.stat("read_resets_t%d" % team)
+	return true
 
 # True while the human's call for the ball (human_input.gd, P2-10) is live and I'm the teammate who would answer it,
 # unless the shot clock is under CPU_CALL_HOLD_CLOCK. human_input.gd makes the pass itself once the lane is clear.

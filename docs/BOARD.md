@@ -77,9 +77,18 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   is side-effect free (no stat, log or rng), but reads the shooter's live position, `rim_kind` and marks.
 
 ### Wave 2
-- **P13-04** | TODO | Handler reads | gameplay A | `scripts/player.gd` (`handler_ai()`, `--ai-legacy` in
+- **P13-04** | REVIEW | Handler reads | gameplay A | `scripts/player.gd` (`handler_ai()`, `--ai-legacy` in
   `setup()`) | shot bar and veto, better pass, lane-checked pass, game point, urgency, reset; legacy exact |
   P13-01, P13-03
+  Note: `_read_decide()` runs today's chain in order with the reads on; a jumper (pull-up, 2, good / open shot)
+  under `Reads.shot_bar()` is vetoed (`read_vetoes_t`) unless the clock is under `READ_VETO_CLOCK` 6 s; signature
+  shots, rim moves, the 4 s clock shot and kick-outs untouched. Better pass / veto pass / last pass by
+  `Reads.pass_value()` through a lane >= `READ_PASS_SAFE_MIN` (`read_passes_t`); game point and need through
+  `Reads.points_worth()`; reset on a waiting rim protector (`_read_try_reset()`, `read_resets_t`).
+  `player.legacy_for(t, i)` / `ai_legacy` (both / blue / red / none / slots 0-5 or b0..r2; defense.gd can read
+  `me.ai_legacy`). Seeded `--autoplay`, `--humantest` and a challenge with `--ai-legacy both` byte for byte with
+  2ad0a3d. 20 games reads on: 54 shots, 55%, 9:04, OREB 29%, 0.6 interceptions, 0 shot-clock violations, passes
+  62 (legacy 95), vetoes 12, read passes 51, resets 20 per game.
 - **P13-05** | TODO | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
   `--ai-cost`) | help and split, closeouts, gap by threat, transition sprint back, smarter pokes; no switches;
   legacy exact | P13-01, P13-03
