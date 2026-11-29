@@ -257,3 +257,9 @@ level), replays of beaten city games from the map, the ramp retuned, 1.0.0 saves
   something else), Q4 keep or retire the stand-in-only `--legends-test-four`. Also: the Escalate and Techno drive loops.
 - From the Phase 10 check-in, still open: Rooftop's cradle dunk is drawn as a windmill; keep it, or give it its own look
   (board P11-10)?
+- Phase 13 plan (`docs/ai-plan.md` part 9, owner check 0, before any code): Q1 the eight boss playstyle names
+  (COMMISSIONER, NO FLY ZONE, LOW AND SLOW, SECOND LINE, HIGH ALTITUDE, STORM FRONT, RIPTIDE, THE CLOSER), Q2 keep the
+  team style (inside / outside / balanced) as a half-strength crew lean, drop it, or keep it full, Q3 an OPEN marker
+  over a wide-open CPU teammate while you hold the ball, Q4 Easy and Normal also read the floor less well, Q5 man-to-man
+  by slot for LOCKDOWN or he picks up the best scorer. Also approve the types table (2.3), the legend shape rule (2.4)
+  and the boss playstyles (3).
