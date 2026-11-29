@@ -2712,6 +2712,9 @@ func on_game_over(winner: int) -> void:
 			print(_twist_summary())
 		if team_reads(0) or team_reads(1):
 			print(_reads_summary())
+			var boss_line: String = str(players[0].boss_line()) if players.size() > 0 else ""
+			if boss_line != "":
+				print(boss_line)   # P13-12: the bosses' playstyle keys and their counters (player.gd)
 		if ai_cost:
 			_ai_cost_frame(true)
 		print(stats)

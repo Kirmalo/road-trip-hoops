@@ -124,6 +124,13 @@ const Reads = preload("res://scripts/reads.gd")
 const STYLE_DENY_FT := 6.0           # deny: the lane point this far from his man toward the ball (at most half way) ...
                                      # ... his target leans to it by his deny amount (0.15 / 0.3)
 const POST_SHIELD_POKE_MULT := 0.5   # poke chance x this on a handler backing his man down (player.post_t, post_up)
+# ---- P13-12 boss playstyles on defense (docs/ai-plan.md part 3; amounts from styles.gd through player.bk(): a CPU
+# defender on the read brain whose table sets the key, 0 = off = today). press: how far into the other team's
+# backcourt (ft from half court) he picks up the ball handler instead of waiting WAIT_PAST_HALF_FT past it;
+# rim_anchor: while his man is beyond the arc and off the ball (not holding it, no pass on its way to him) his spot
+# stays within this many ft of the rim; grudge and clutch: player.boss_gap_mult() on his on-ball gap; motor's sprint
+# back: player.motor_back() ----
+const PRESS_WAIT_Y_LERP := 0.3       # press: waiting on his press line for a deeper handler, his y this share to the middle
 
 var p        # the player this brain belongs to
 var game
@@ -171,6 +178,8 @@ func cpu_update(delta: float) -> void:
 	var gap: float = p.sv("sag", GAP_FT) * FT   # P13-10: his type's off-ball gap and on-ball gap (today's when legacy)
 	if ball.holder == man:
 		gap = p.sv("on_ball_gap", GAP_BALL_FT) * FT
+		if p._boss_on:
+			gap *= p.boss_gap_mult(man)   # P13-12 grudge, clutch: tighter (x1.0 for everyone else)
 	elif reads and game.in_frontcourt(man.position, man.team):
 		gap *= lerpf(READ_GAP_LOOSE_MULT, READ_GAP_TIGHT_MULT, man_threat)   # gap by man threat (0.5: today's)
 	var to_hoop: Vector2 = guard_hoop - man.position
@@ -184,17 +193,23 @@ func cpu_update(delta: float) -> void:
 	if not game.in_frontcourt(man.position, man.team):
 		# no full-court press: wait just past half court
 		var toward: float = -game.inward(guard_hoop)
-		p.target = Vector2(game.COURT_W / 2 + toward * WAIT_PAST_HALF_FT * FT, lerpf(man.position.y, game.COURT_H / 2, 0.3))
+		if not (p._boss_on and _press(man, toward)):   # P13-12 press: he picks the handler up in the backcourt
+			p.target = Vector2(game.COURT_W / 2 + toward * WAIT_PAST_HALF_FT * FT, lerpf(man.position.y, game.COURT_H / 2, 0.3))
 	if ball.holder != man and ball.state != ball.DEAD:
 		p.target = p.target.lerp(ball.position, p.sv("help_side", Difficulty.value_for(p, "help_side", HELP_SIDE)))  # help side
 	if reads and ball.state == ball.HELD and ball.holder != null and ball.holder != man and ball.holder.team == man.team \
 			and game.in_frontcourt(man.position, man.team):
 		_deny(man, ball.position)   # P13-10: a denier leans into his man's passing lane
+	if p._boss_on:
+		_rim_anchor(man, guard_hoop)   # P13-12: the rim anchor stays home while his man spots up beyond the arc
 	p.speed_mult = CPU_ON_BALL_SPEED if ball.holder == man else DEF_SPEED_MULT
 	# beaten by my man: sprint to recover
 	var beaten: float = (p.position.distance_to(guard_hoop) - man.position.distance_to(guard_hoop)) / FT
 	if beaten > p.CPU_BEATEN_FT and (game.in_frontcourt(man.position, man.team) or (reads and _transition_back(man))):
 		p.cpu_turbo_want = true
+		p.speed_mult = 1.0
+	elif p._boss_on and p.motor_back(guard_hoop, p.target):
+		p.cpu_turbo_want = true   # P13-12 motor: he sprints back on defense (rolled once per possession)
 		p.speed_mult = 1.0
 	if reads:
 		var t0: int = Time.get_ticks_usec() if game.ai_cost else 0
@@ -282,6 +297,39 @@ func _deny(man, ball_pos: Vector2) -> void:
 	var lane_pt: Vector2 = man.position + to_ball.normalized() * minf(STYLE_DENY_FT * game.FT, to_ball.length() * 0.5)
 	p.target = p.target.lerp(lane_pt, dn)
 	game.stat("style_deny_frames_t%d" % p.team)
+
+# P13-12 press: the handler (my man, the ball held) in his backcourt within my press (ft past half court toward his
+# own baseline): I guard him there as in the frontcourt (p.target as set); deeper: I wait on my press line. True when
+# the press set my spot; frames counted (press_frames: on him)
+func _press(man, toward: float) -> bool:
+	var pr: float = p.bk("press")
+	var ball = game.ball
+	if pr <= 0.0 or ball.state != ball.HELD or ball.holder != man:
+		return false
+	var depth_ft: float = -(man.position.x - game.COURT_W / 2.0) * toward / game.FT   # ft into his backcourt
+	if depth_ft > pr:
+		p.target = Vector2(game.COURT_W / 2.0 - toward * pr * game.FT,
+				lerpf(man.position.y, game.COURT_H / 2.0, PRESS_WAIT_Y_LERP))
+		return true
+	game.stat("boss_press_frames_t%d" % p.team)
+	return true
+
+# P13-12 rim_anchor: my man beyond the arc in his frontcourt and off the ball: my spot no further than rim_anchor ft
+# from the rim (on the line from the rim to it). A pass to him starts the closeout as today (_read_moves()); a help
+# role still moves me. Frames counted
+func _rim_anchor(man, hoop: Vector2) -> void:
+	var ra: float = p.bk("rim_anchor")
+	if ra <= 0.0:
+		return
+	var ball = game.ball
+	if ball.holder == man or (ball.state == ball.PASS and ball.receiver == man) \
+			or not game.in_frontcourt(man.position, man.team) or not game.is_three(man.position, hoop):
+		return
+	var off: Vector2 = p.target - hoop
+	if off.length() <= ra * game.FT:
+		return
+	p.target = hoop + off.normalized() * ra * game.FT
+	game.stat("boss_anchor_frames_t%d" % p.team)
 
 # The poke chance's read (x1.0 = today): fewer gambles as the last man back or with the other team at game point,
 # more on a handler in a crossover with a teammate of mine behind me. Counted when it moves.
@@ -517,6 +565,8 @@ func _poke(h) -> void:
 	var crossing: bool = "cross_t" in h and h.cross_t > 0.0
 	_poke_gap = CPU_POKE_CROSS_GAP if crossing else CPU_POKE_GAP
 	game.stat("cpu_pokes")
+	if p._boss_on and p.bk("press") > 0.0 and not game.in_frontcourt(h.position, h.team):
+		game.stat("boss_press_pokes_t%d" % p.team)   # P13-12: a poke of his press, in their backcourt
 	if try_reach_foul(game, p, h):
 		return
 	game.attempt_steal(p)

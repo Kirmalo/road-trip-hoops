@@ -166,8 +166,22 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
     falling to ALL-AROUND, a type key on an era player) all fail `--legendtest`.
 
 ### Wave 5
-- **P13-12** | TODO | Boss playstyles wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | the boss-only
+- **P13-12** | REVIEW | Boss playstyles wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | the boss-only
   keys; each boss's table in his games and on your crew | P13-10
+  REVIEW: the 8 boss-only keys through `player.bk()` (his table's amount; 0 for the human's player, a legacy slot and
+  everyone without a playstyle), so a boss plays them wherever his id plays (his games, your crew, Quick Game, and
+  `--style <playstyle>` on BLUE: no `--boss` flag needed). `patience` (`_bar_ok()`: bar x1.3 for patience s x clock/24
+  from the set's start, his team's first frontcourt touch), `deep_ft` (+ft on `CPU_THREE_MAX_FT`; deep_set wins),
+  `clutch` (either team within 4 of the target: usage, three_chance, pullup_chance x2; on-ball gap x0.85), `burst`
+  (no backcourt sprint; frontcourt: sprint only on `lane_open()` from 8 ft+), `motor` (a roll per off-ball spot change,
+  and once per possession lost: sprint back); defense.gd `press` (picks the handler up 20 ft into the backcourt),
+  `rim_anchor` (man beyond the arc, off the ball: spot within 10 ft of the rim), `grudge` (gap x0.75 on a man who
+  scored on him). Counters `boss_<key>_t<team>` and his shot map; a `BOSS` line per test game (main.gd, 3 lines).
+  Seeded `--ai-legacy both` (Hard, Normal, Chicago and New York boss games, `--humantest`) and non-boss read games
+  (Quick Game, SPACE THE FLOOR, Seattle game 2, `--humantest`, Chicago with the boss slot legacy) byte for byte with
+  f756f84. 5-6 games per boss (Hard): every key fires; `patience` almost never bites (0.2 holds a game: the bar at
+  selectivity 1.3 already holds him), owner/lead to confirm. Self tests OK; `--ai-cost` 21.3-21.7 us/frame (f756f84
+  22.0-22.1, same games/seeds).
 - **P13-13** | TODO | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
   type, none over 55%), rebounds, interceptions | P13-10 merged
 

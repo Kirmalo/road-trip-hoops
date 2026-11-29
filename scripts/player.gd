@@ -556,6 +556,39 @@ const POST_SHOT_FT := 7.0            # ... and goes up once this close (or the t
 const POST_DOUBLE_FT := 6.0          # a second defender this close while he backs down: he looks to kick it out (once)
 const STYLE_LEAK_FT := 10.0          # leak: on the other team's shot he runs to this far past half court, his way
 
+# ---- P13-12 boss playstyles (docs/ai-plan.md part 3; the amounts are styles.gd's PLAYSTYLES tables). The boss-only
+# "=" keys at their point of use, read through bk() (0 = off): a CPU player on the read brain whose table sets them
+# (a boss in his games, on your crew, in Quick Game lineups; --style <playstyle> on BLUE), never the human's player,
+# never a legacy slot. Order: today's constant, the level, the type / playstyle, the twist; a signature's own number
+# wins (deep_set over deep_ft). patience, deep_ft, clutch, burst and motor (offense) here; press, rim_anchor, grudge
+# and motor's sprint back in defense.gd ----
+const BOSS_PATIENCE_BAR := 1.3       # patience: his shot bar x this for his patience (s) from the set's start ...
+const BOSS_CLOCK_FULL := 24.0        # ... (seconds, x the clock's length / this: an 18 s clock shortens it)
+const BOSS_CLUTCH_PTS := 4           # clutch: either team within this many points of the target ...
+const BOSS_CLUTCH_KEYS := ["usage", "three_chance", "pullup_chance"]   # ... these keys x (1 + clutch) ...
+const BOSS_CLUTCH_GAP := 0.15        # ... and his on-ball gap x (1 - this x clutch) (THE CLOSER's 1.0: x0.85)
+const BOSS_BURST_MIN_FT := 8.0       # burst: the all-out drive needs an open lane from this far out (today's sprint rule)
+const BOSS_MOTOR_ARRIVE_FT := 3.0    # motor: he sprints to his new spot (or back on defense) until this close
+const BOSS_MOTOR_BACK_T := 4.0       # motor on defense: the sprint back, at most this long after they get the ball
+const BOSS_COUNTERS := ["patience_looks", "patience_holds", "deep_threes", "clutch_frames", "clutch_shots",
+		"clutch_def_frames", "press_frames", "press_pokes", "anchor_frames", "grudges", "grudge_frames", "bursts",
+		"burst_held_frames", "burst_frames", "motor_spots", "motor_backs", "motor_frames", "shots_rim", "shots_mid",
+		"shots_three", "clock_used", "passes"]   # the BOSS line's counters (boss_<name>_t<team>), in this order
+var boss_amt := {}                # P13-12: his boss-only keys and amounts (styles.gd), {} for everyone else
+var _boss_on := false             # boss_amt has a key (a playstyle on the read brain)
+var _boss_logged := {}            # the BOSS event lines printed this game, by kind
+var _grudges: Array = []          # grudge: the opponents who scored on him this game
+var _grudge_serial := -1          # game.shot_serial of the shot looked at ...
+var _grudge_cand = null           # ... its shooter, if he was on him
+var _grudge_score := 0            # ... and their score at its release
+var _motor_on := false            # motor: sprinting to his new spot
+var _motor_back := false          # motor: sprinting back on defense ...
+var _motor_back_gain := -100.0    # ... rolled for this gain_time()
+var _burst_gain := -100.0         # burst: gain_time() of the possession whose all-out drive was counted
+var _patience_veto := false       # patience: the last bar check failed only on his patience
+var _set_gain := -100.0           # patience: gain_time() of the possession whose set start is in _set_clock ...
+var _set_clock := 0.0             # ... the shot clock when his team's ball first got to the frontcourt
+
 # ---- alley-oop (P2-09; owner Q5: automatic. The lob rule itself is ball.is_lob_target) ----
 const ALLEY_JUMP_TIME := 0.6      # seconds in the air for an alley-oop dunk
 const ALLEY_JUMP_PX := 36.0       # its jump height (a normal dunk is DUNK_JUMP_PX)
@@ -767,6 +800,14 @@ func _apply_style() -> void:
 			_style_test = true
 			print("STYLE TEST BLUE %d %s" % [index, want])
 	_style_on = not Styles.table_named(style_name).is_empty()
+	# P13-12: the boss-only keys his table sets (a playstyle; --style <playstyle> on BLUE too); none on the legacy brain
+	boss_amt = {}
+	if _style_on and not ai_legacy:
+		for k in Styles.BOSS_KEYS:
+			var a: float = Styles.amount(style_id, str(k))
+			if a > 0.0:
+				boss_amt[str(k)] = a
+	_boss_on = not boss_amt.is_empty()
 
 # STYLE_TEST_FLAG's type for this BLUE player ("" = his own): a type (shooter, all_around, ...) or a playstyle name
 # (no_fly_zone); an unknown name is ignored (printed)
@@ -808,6 +849,8 @@ static func _style_proxy(style_name: String) -> String:
 func sv(key: String, base: float) -> float:
 	if ai_legacy or not _style_on or game.is_human(self):
 		return base
+	if _boss_on and BOSS_CLUTCH_KEYS.has(key):
+		return Styles.value(style_id, key, base) * _clutch_mult()   # P13-12 clutch (x1.0 off it)
 	return Styles.value(style_id, key, base)
 
 # his type's multiplier as the others read him (a teammate's usage, a defender's long_lean): his table even while
@@ -815,7 +858,187 @@ func sv(key: String, base: float) -> float:
 func type_mult(key: String) -> float:
 	if ai_legacy or not _style_on:
 		return 1.0
+	if _boss_on and BOSS_CLUTCH_KEYS.has(key) and not game.is_human(self):
+		return Styles.value(style_id, key, 1.0) * _clutch_mult()   # P13-12 clutch: his crew looks for him late
 	return Styles.value(style_id, key, 1.0)
+
+# ---------------- P13-12 boss playstyles: the boss-only keys ----------------
+
+# a boss-only key's amount for this CPU player (0.0 = off: no playstyle, the legacy brain, the human's player)
+func bk(key: String) -> float:
+	if not _boss_on or game.is_human(self):
+		return 0.0
+	return float(boss_amt.get(key, 0.0))
+
+# clutch: either team within BOSS_CLUTCH_PTS of the target
+func clutch_time() -> bool:
+	var tg: int = int(game.rules.target)
+	return int(game.score[0]) >= tg - BOSS_CLUTCH_PTS or int(game.score[1]) >= tg - BOSS_CLUTCH_PTS
+
+# clutch: x (1 + clutch) on his usage and shot keys in clutch time, else x1.0
+func _clutch_mult() -> float:
+	var c: float = float(boss_amt.get("clutch", 0.0))
+	if c <= 0.0 or not clutch_time():
+		return 1.0
+	return 1.0 + c
+
+# defense.gd, his on-ball gap: grudge (x grudge on a man who scored on him) and clutch (x (1 - BOSS_CLUTCH_GAP x
+# clutch) in clutch time); x1.0 for anyone else. Frames counted
+func boss_gap_mult(man) -> float:
+	var m := 1.0
+	var gr: float = bk("grudge")
+	if gr > 0.0 and _grudges.has(man):
+		m *= gr
+		game.stat("boss_grudge_frames_t%d" % team)
+	var c: float = bk("clutch")
+	if c > 0.0 and clutch_time():
+		m *= maxf(0.1, 1.0 - BOSS_CLUTCH_GAP * c)
+		game.stat("boss_clutch_def_frames_t%d" % team)
+	return m
+
+# grudge: every frame (his own or the human's); a field goal by an opponent he guards (his man, or the shooter's
+# nearest defender is him) is remembered at its release; if it goes in, that man is on his list for the game
+func _grudge_watch() -> void:
+	var ball = game.ball
+	if ball.state == ball.SHOT and game.shot_serial != _grudge_serial and ball.shooter != null \
+			and ball.shooter.team != team and not game.rules.ft_shot_live:
+		_grudge_serial = game.shot_serial
+		var s = ball.shooter
+		_grudge_cand = s if (s == game.teams[1 - team][index] or game.nearest_opponent(s) == self) else null
+		_grudge_score = int(game.score[1 - team])
+		return
+	if _grudge_cand == null or ball.state == ball.SHOT:
+		return
+	if int(game.score[1 - team]) > _grudge_score and not _grudges.has(_grudge_cand):
+		_grudges.append(_grudge_cand)
+		game.stat("boss_grudges_t%d" % team)
+		_boss_log("grudge", "%s scored on him: guarded tighter for the rest of the game" % _who(_grudge_cand))
+	_grudge_cand = null
+
+# patience: for his patience (s, x the clock's length / BOSS_CLOCK_FULL: Memphis's 18 s clock shortens it) of shot
+# clock from the moment his team's ball first reaches the frontcourt this possession (the set starts; the walk up
+# itself takes about that long, so a count from the clock's start would never bite), his shot bar is x
+# BOSS_PATIENCE_BAR. _patience_watch() marks the set's start
+func _patience_on() -> bool:
+	var pa: float = bk("patience")
+	if pa <= 0.0 or _set_gain != game.gain_time():
+		return false
+	return _set_clock - game.shot_clock < pa * game.shot_clock_length() / BOSS_CLOCK_FULL
+
+# every frame of a patience man's: the shot clock when his team's ball first gets to the frontcourt this possession
+func _patience_watch() -> void:
+	var ball = game.ball
+	if _set_gain == game.gain_time() or game.gain_team() != team or ball.state != ball.HELD or ball.holder == null \
+			or ball.holder.team != team or not game.in_frontcourt(ball.holder.position, team):
+		return
+	_set_gain = game.gain_time()
+	_set_clock = game.shot_clock
+
+# the selectivity a jumper's bar uses: his type's, x BOSS_PATIENCE_BAR in his patience; a jumper that clears the
+# plain bar but not the patient one is a patience hold (_patience_veto; counted when the chain picks a jumper)
+func _bar_ok(my_v: float, urg: float) -> bool:
+	var sel: float = sv("selectivity", 1.0)
+	var rs: float = Difficulty.value(team, "read_strength", 1.0)
+	var ok: bool = Reads.clears_bar(my_v, urg, sel, rs)
+	if not _boss_on or not _patience_on():
+		return ok
+	game.stat("boss_patience_looks_t%d" % team)   # a decision in his patience (the bar x BOSS_PATIENCE_BAR)
+	_patience_veto = ok and not Reads.clears_bar(my_v, urg, sel * BOSS_PATIENCE_BAR, rs)
+	return ok and not _patience_veto
+
+# burst (the handler in the frontcourt): no sprint (the open-lane sprint of today held) until the lane to the rim is
+# open (lane_open()) from BOSS_BURST_MIN_FT+ out, then he sprints it all out; after a bite he still drives on turbo.
+# The backcourt hold is in handler_ai(). Counted once per possession (bursts) and per frame
+func _burst(hoop: Vector2, dist_ft: float, resetting: bool) -> void:
+	var lane: bool = not resetting and dist_ft > BOSS_BURST_MIN_FT and lane_open(hoop)
+	var go: bool = lane or cpu_drive_t > 0.0
+	if cpu_turbo_want and not go:
+		game.stat("boss_burst_held_frames_t%d" % team)
+	cpu_turbo_want = go
+	if not lane:
+		return
+	game.stat("boss_burst_frames_t%d" % team)
+	if _burst_gain != game.gain_time():
+		_burst_gain = game.gain_time()
+		game.stat("boss_bursts_t%d" % team)
+		_boss_log("burst", "the lane opens %.0f ft out: all out to the rim" % dist_ft)
+
+# motor: a spot change of his off the ball (offense), rolled once: he sprints to it
+func _motor_spot() -> void:
+	var mo: float = bk("motor")
+	if mo <= 0.0:
+		return
+	_motor_on = game.rng.randf() < mo
+	if _motor_on:
+		game.stat("boss_motor_spots_t%d" % team)
+
+# motor on defense (defense.gd): the other team just got the ball, rolled once per possession: he sprints back
+# until he is level with his spot (at most BOSS_MOTOR_BACK_T)
+func motor_back(guard_hoop: Vector2, dest: Vector2) -> bool:
+	var mo: float = bk("motor")
+	if mo <= 0.0 or game.gain_team() == team or game.rules.play_time - game.gain_time() > BOSS_MOTOR_BACK_T:
+		return false
+	if _motor_back_gain != game.gain_time():
+		_motor_back_gain = game.gain_time()
+		_motor_back = game.rng.randf() < mo
+		if _motor_back:
+			game.stat("boss_motor_backs_t%d" % team)
+	if not _motor_back:
+		return false
+	if position.distance_to(guard_hoop) <= dest.distance_to(guard_hoop) + BOSS_MOTOR_ARRIVE_FT * game.FT:
+		_motor_back = false   # he is back
+		return false
+	game.stat("boss_motor_frames_t%d" % team)
+	return true
+
+# his shot map and pace (start_shot, CPU field goals): rim / mid / three, the shot clock he used
+func _boss_shot_log(d_ft: float) -> void:
+	var hoop: Vector2 = game.attack_hoop(team)
+	var zone: String = "rim" if d_ft <= LAYUP_RANGE else ("three" if game.is_three(position, hoop) else "mid")
+	game.stat("boss_shots_%s_t%d" % [zone, team])
+	game.stat_add("boss_clock_used_t%d" % team, int(game.shot_clock_length() - game.shot_clock))
+	if clutch_time() and boss_amt.has("clutch"):
+		game.stat("boss_clutch_shots_t%d" % team)
+	if zone == "three" and d_ft > CPU_THREE_MAX_FT and boss_amt.has("deep_ft"):
+		game.stat("boss_deep_threes_t%d" % team)
+
+func _who(pl) -> String:
+	return str(pl.pname) if str(pl.pname) != "" else ("%s %d" % ["BLUE" if pl.team == 0 else "RED", pl.index])
+
+# a BOSS line event: the first of each kind per game in a test run
+func _boss_log(kind: String, what: String) -> void:
+	if _boss_logged.has(kind) or OS.get_cmdline_user_args().is_empty():
+		return
+	_boss_logged[kind] = true
+	print("BOSS %s %s %s (team %d, %d-%d): %s" % [kind, pname if pname != "" else pid, style_name, team,
+			int(game.score[0]), int(game.score[1]), what])
+
+# main.gd prints this at the end of a test game ("" without a playstyle on the floor): each boss, his keys and the
+# counters of the keys that fired
+func boss_line() -> String:
+	var parts: Array = []
+	for t in 2:
+		var who: Array = []
+		for pl in game.teams[t]:
+			if not pl._boss_on:
+				continue
+			var keys: Array = []
+			for k in pl.boss_amt:
+				keys.append("%s %s" % [k, str(pl.boss_amt[k])])
+			who.append("%d %s %s [%s]" % [pl.index, pl.pid if pl.pid != "" else "-", pl.style_name,
+					", ".join(PackedStringArray(keys))])
+		if who.is_empty():
+			continue
+		var c: Array = []   # the counters are per team (one boss a team in trip games: BOSS_LIMIT)
+		for nm in BOSS_COUNTERS:
+			var n: int = int(game.stats.get("boss_%s_t%d" % [nm, t], 0))
+			if n > 0:
+				c.append("%s %d" % [nm, n])
+		parts.append("%s %s: %s" % ["BLUE" if t == 0 else "RED", ", ".join(PackedStringArray(who)),
+				" ".join(PackedStringArray(c))])
+	if parts.is_empty():
+		return ""
+	return "BOSS | " + " | ".join(PackedStringArray(parts))
 
 # the STYLES line (test runs, once per game): every player's id and type; "human", "legacy", "test" (--style) marks
 func _styles_line() -> String:
@@ -906,6 +1129,13 @@ func update(delta: float, is_human: bool, input_vec: Vector2) -> void:
 	since_catch += delta
 	if signature != "":
 		_sig_timers(delta)   # P11-17 coast, steal_break
+	if _boss_on:
+		if boss_amt.has("grudge"):
+			_grudge_watch()   # P13-12 grudge: who scored on him
+		if boss_amt.has("patience"):
+			_patience_watch()   # P13-12 patience: when the set starts
+		if boss_amt.has("clutch") and not is_human and clutch_time():
+			game.stat("boss_clutch_frames_t%d" % team)
 	if pullup_mark and not shooting and not has_ball():
 		pullup_mark = false
 	cpu_side_t = maxf(0.0, cpu_side_t - delta)
@@ -1517,6 +1747,8 @@ func start_shot() -> void:
 			end_pump_fake()   # out of a pump fake straight into the real shot
 			game.stat("pump_then_shoot_t%d" % team)
 		var d_ft: float = position.distance_to(game.attack_hoop(team)) / game.FT
+		if _boss_on and not at_free_throw() and not game.is_human(self):
+			_boss_shot_log(d_ft)   # P13-12: a boss's shot map and pace (counters only)
 		if d_ft <= LAYUP_RANGE and not at_free_throw():
 			start_rim_move(d_ft)
 			return
@@ -2381,10 +2613,12 @@ func ai(delta: float) -> void:
 				_cpu_catch_t = 0.0
 				_post_check = true   # P13-10: a post-up is looked at once per catch (read brain only)
 			_cpu_catch_t += delta
+			_motor_on = false   # P13-12 motor: a sprint to a spot ends with the ball (or on defense)
 			handler_ai(delta, my_hoop)
 		else:
 			offball_ai(delta, my_hoop)
 	else:
+		_motor_on = false
 		defense_ai(delta)
 		lob_defense()
 
@@ -2677,6 +2911,9 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		if fast_break:
 			target = hoop + Vector2(game.inward(hoop) * 3.0 * FT, 0)
 			cpu_turbo_want = true
+		if _boss_on and cpu_turbo_want and bk("burst") > 0.0:
+			cpu_turbo_want = false   # P13-12 burst: he saves his turbo in the backcourt (a signature below still runs)
+			game.stat("boss_burst_held_frames_t%d" % team)
 		if signature == SIG_OUTLET and not cpu_call_hold():
 			try_cpu_outlet(hoop)   # P9-20: the long pass to a teammate who leaked out
 		if (coast_t > 0.0 or steal_break_t > 0.0) and not cpu_call_hold():
@@ -2721,6 +2958,8 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		cpu_turbo_want = true   # (P12-17: the top gear man takes a smaller opening; P13-10: a type's drive moves it)
 	if resetting:
 		cpu_turbo_want = false   # P13-04: a reset is no sprint
+	if _boss_on and bk("burst") > 0.0:
+		_burst(hoop, dist_ft, resetting)   # P13-12 burst: no sprint until an open lane, then all out
 	# the human called for the ball: no new shot, pass or move until the call is answered or ends
 	if cpu_call_hold():
 		return
@@ -2830,8 +3069,9 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 	var need_pts: int = _read_need()
 	var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), Reads.points_of(three), need_pts)
 	# P13-08 read_strength (the level's), P13-10 his selectivity (over 1 picky, under 1 a gunner)
-	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK \
-			or Reads.clears_bar(my_v, urg, sv("selectivity", 1.0), Difficulty.value(team, "read_strength", 1.0))
+	# (P13-12: _bar_ok() adds a boss's patience)
+	_patience_veto = false
+	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK or _bar_ok(my_v, urg)
 	if dist_ft < CPU_FINISH_FT:
 		start_shot()
 	elif game.shot_clock < CPU_CLOCK_SHOOT and dist_ft < CPU_CLOCK_SHOOT_FT:
@@ -2864,7 +3104,7 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 	elif dist_ft >= CPU_PULLUP_MIN_FT and dist_ft <= CPU_PULLUP_MAX_FT and not three and (open_ft >= CPU_PULLUP_ROOM_FT \
 			or guard_behind) and game.rng.randf() < sv("pullup_chance", Difficulty.value_for(self, "pullup_chance", CPU_PULLUP_CHANCE)):
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "pullups_t%d" % team)
-	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else 0.0) \
+	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else bk("deep_ft")) \
 			and open_ft >= CPU_THREE_OPEN_FT and game.rng.randf() \
 			< sv("three_chance", Difficulty.value_for(self, "three_chance", CPU_THREE_CHANCE)) * Twists.value("long_shot_mult", 1.0):
 		if _read_jumper(hoop, my_v, bar_ok, need_pts, "cpu_threes"):
@@ -2885,6 +3125,9 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 func _read_jumper(hoop: Vector2, my_v: float, bar_ok: bool, need_pts: int, stat_key: String) -> bool:
 	if not bar_ok:
 		game.stat("read_vetoes_t%d" % team)
+		if _patience_veto:
+			game.stat("boss_patience_holds_t%d" % team)   # P13-12: he waits for a better look (his patience)
+			_boss_log("patience", "holds a jumper the bar would take, %.0f s on the clock" % game.shot_clock)
 		var vm = _read_best_pass(hoop, need_pts)
 		if vm != null and _read_pass_val > my_v and game.rng.randf() < sv("pass_chance", READ_VETO_PASS_CHANCE):
 			_read_pass(vm)
@@ -2939,6 +3182,8 @@ func _read_best_pass(hoop: Vector2, need_pts: int):
 
 func _read_pass(mate) -> void:
 	game.stat("read_passes_t%d" % team)
+	if _boss_on:
+		game.stat("boss_passes_t%d" % team)   # P13-12: his own passes (the BOSS line)
 	game.do_pass(self, mate)
 
 # Settle on a rim protector who waits (Reads.drive_lane() under READ_SETTLE_LANE, he is not beaten) with clock to
@@ -3009,9 +3254,9 @@ func _read_post(delta: float, hoop: Vector2, dist_ft: float, open_ft: float) -> 
 		var three: bool = game.is_three(position, hoop)
 		var need_pts: int = _read_need()
 		var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), Reads.points_of(three), need_pts)
-		var ok: bool = game.shot_clock < READ_VETO_CLOCK or Reads.clears_bar(my_v,
-				Reads.urgency(game.shot_clock, game.shot_clock_length()), sv("selectivity", 1.0),
-				Difficulty.value(team, "read_strength", 1.0))
+		_patience_veto = false
+		var ok: bool = game.shot_clock < READ_VETO_CLOCK \
+				or _bar_ok(my_v, Reads.urgency(game.shot_clock, game.shot_clock_length()))   # (P13-12: + patience)
 		_read_jumper(hoop, my_v, ok, need_pts, "")
 	return true
 
@@ -3082,6 +3327,7 @@ func _read_offball(delta: float, hoop: Vector2) -> void:
 		cpu_turbo_want = true
 		return
 	_read_push_t = 0.0   # with the ball again: a fresh numbers read
+	var sp0: int = spot_index   # P13-12 motor: a spot change below (a pick or a drift; not the lanes)
 	var ball = game.ball
 	var holder = ball.holder if ball.state == ball.HELD else null
 	var mine: bool = holder != null and holder != self and holder.team == team
@@ -3103,6 +3349,8 @@ func _read_offball(delta: float, hoop: Vector2) -> void:
 		var t1: int = Time.get_ticks_usec() if game.ai_cost else 0
 		_read_pick_spot(hoop)
 		_read_cost(t1)
+	if _boss_on and spot_index != sp0 and not _read_lane_on:
+		_motor_spot()   # P13-12 motor: maybe he sprints to it
 	var lane: bool = _read_lane_on
 	target = spaced_spot(hoop, spot_pos(hoop, spot_index))
 	if signature != "" and _sig_offball(hoop):
@@ -3116,6 +3364,12 @@ func _read_offball(delta: float, hoop: Vector2) -> void:
 		cpu_turbo_want = _read_lane_turbo
 	elif ball.state == ball.HELD and opponents_ahead(hoop) <= 1 and position.distance_to(target) > 15.0 * game.FT:
 		cpu_turbo_want = true   # fill the lane on a fast break
+	if _motor_on:
+		if lane or position.distance_to(target) <= BOSS_MOTOR_ARRIVE_FT * game.FT:
+			_motor_on = false   # there (or the lanes took over)
+		else:
+			cpu_turbo_want = true   # P13-12 motor: he sprints to his new spot
+			game.stat("boss_motor_frames_t%d" % team)
 
 # A spot no other CPU teammate off the ball is using (the handler's and the human's spot_index are stale)
 func _read_spot_used(k: int) -> bool:
@@ -3437,6 +3691,8 @@ func try_cpu_kickout() -> bool:
 	if best == null or game.rng.randf() >= sv("kick_chance", Difficulty.value_for(self, "kick_chance", CPU_KICK_CHANCE)):
 		return false
 	game.stat("cpu_kickouts_t%d" % team)
+	if _boss_on:
+		game.stat("boss_passes_t%d" % team)
 	best.kick_catch = not game.is_human(best)   # (the human catches it his own way)
 	game.do_pass(self, best)
 	return true
@@ -3461,6 +3717,8 @@ func try_cpu_lob() -> bool:
 			continue
 		if game.rng.randf() < sv("lob_chance", Difficulty.value_for(self, "lob_chance", CPU_LOB_CHANCE)):
 			game.stat("cpu_lobs")
+			if _boss_on:
+				game.stat("boss_passes_t%d" % team)
 			game.do_pass(self, mate)
 			return true
 	return false
