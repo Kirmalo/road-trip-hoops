@@ -37,6 +37,7 @@ const Ratings = preload("res://scripts/ratings.gd") # stat formulas: rating 50 =
 const Cities = preload("res://scripts/cities.gd")   # city data (names, targets) for the --city test flags
 const Twists = preload("res://scripts/twists.gd")   # Phase 6 city twists: every twist hook is Twists.value(key, today)
 const CountdownScript = preload("res://scripts/countdown.gd")   # P8-31: the 3-2-1-GO! at the start of every match
+const BallCallScript = preload("res://scripts/ball_call.gd")   # P13-24: a wide-open mate's BALL! bubble (drawing only)
 # Phase 9 (P9-13): a Legends challenge game (Flow.match.challenge not empty) adds challenge.gd (the goal, its HUD line
 # and the verdict). Loaded at run time, so a missing file changes nothing; Quick Game and the trip never add it.
 const CHALLENGE_PATH := "res://scripts/challenge.gd"
@@ -388,6 +389,7 @@ var ht_guard_on := false            # stay-in-front metric: guarding a handler t
 var ht_guard_front := true          # ... and the human is between him and the rim
 var ht_guard_holder = null
 var _call_node: Node2D               # draws the "!" over the human while his call is live (in overlay)
+var ball_call: Node2D                # P13-24 ball_call.gd (overlay, human games only): a wide-open mate's BALL! bubble
 var _steal_node: Node2D              # draws the lit-STEAL ring on the floor under the ball (decals; FLAT: overlay)
 # drawing layers (P4-01, see the Shared contract in docs/BOARD.md). All Node2D children of main.
 var floor_layer: Node2D              # z -10: the court floor
@@ -591,6 +593,10 @@ func _ready() -> void:
 	_call_node = Node2D.new()          # in overlay (z 30): over the players and the ball, under the fx popups
 	_call_node.draw.connect(_draw_call_cue)
 	overlay.add_child(_call_node)
+	if not autoplay:
+		ball_call = BallCallScript.new()   # P13-24: reads the game, writes nothing into it
+		ball_call.game = self
+		overlay.add_child(ball_call)
 	_steal_node = Node2D.new()         # ANGLED: in decals (a ring on the floor, under the upright players);
 	_steal_node.draw.connect(_draw_steal_cue)   # FLAT: in overlay as before, where top-down sprites would hide it
 	(decals if View.angled() else overlay).add_child(_steal_node)

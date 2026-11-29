@@ -222,9 +222,18 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
     rings pulse out under his feet, a small arrow bounces over his head), D EDGE TAG + ! (off screen a team-color tag
     with a ball at the screen edge points at him; on screen a round ! badge). Over shot_1 (BLUE) and shot_5 (RED),
     1:1; no game code.
-- **P13-24** | TODO (owner picked A, the BALL! bubble) | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
+- **P13-24** | REVIEW | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
   that he is wide open from `reads.gd` | the owner's pick, only while the human holds the ball, never in the sim;
   shots on gym and NEON DOME, left-handed too | P13-23 picked, P13-07
+  - P13-24 note: look A in a new drawing script `scripts/ball_call.gd` (main.gd: one preload and 4 lines adding it to
+    the overlay in human games). While the human holds the ball in live play (not going up for a shot, not at the
+    line), the most open CPU teammate (`Reads.wide_open()`, the nearest opponent furthest off) gets the BALL! bubble:
+    on after `BC_ON_SECS` 0.15 s open, off after `BC_OFF_SECS` 0.25 s closed (0.1 s shrink), gone at once when the
+    human lets go. Sprite built in code from the preview's pixel recipe (5 x 7 font, 3 screen px per art px, team color),
+    pop 0.3 -> 1.25 -> 1 in 0.25 s with pop ticks, 1 px bob; kept inside the view, under the score bar and pause
+    button (an off-screen mate's bubble sits at the edge on his side). No sound. Stats `ball_calls`. Test only:
+    `--ballcall-shots DIR`. Seeded `--humantest` and `--autoplay` the same as f095861 apart from the new key. Shots
+    `docs/qa/shots/phase13/p13-24_*.png`.
 
 ## Parallel plan (never two tasks on the same file in one wave; at most 3 agent tasks a wave)
 | Wave | Tasks | Files | Notes |
