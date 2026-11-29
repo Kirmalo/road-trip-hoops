@@ -317,6 +317,15 @@ var _read_reset_cd := 0.0         # seconds before another reset
 var _read_reset_to := Vector2.ZERO
 var _read_opps: Array = []        # reused: opponent positions for the reads (no per-decision allocation)
 var _read_blocks: Array = []      # ... and their block ratings, same order
+var _read_mates: Array = []       # P13-07: reused, my team's positions (Reads.numbers())
+var _read_drive_seen := false     # P13-07: the handler's current drive was already read (one drift roll per drive)
+var _read_bd_cd := 0.0            # P13-07: seconds before the next back-door look
+var _read_lane_gain := -100.0     # P13-07: gain_time() of the transition whose lane run was counted
+var _read_lane_turbo := false     # P13-07: this frame's lane run sprints
+var _read_push_gain := -100.0     # P13-07: gain_time() of the possession this handler pushed (counted once)
+var _read_pullout_gain := -100.0  # P13-07: gain_time() of the possession he pulled out (once)
+var _read_ob_t := 0.0             # P13-07: seconds to the next off-ball read
+var _read_lane_on := false        # P13-07: the last off-ball read put him in a transition lane
 
 # ---- pump fake (P2-06; owner Q2: only away from the rim, where the shot meter shows) ----
 const PUMP_TAP_MAX := 0.15        # human: A released this soon after the meter started = pump fake (human_input.SHORT_TAP_MAX)
@@ -477,6 +486,43 @@ const READ_RESET_CLOCK := 10.0       # ... with at least this many seconds on th
 const READ_RESET_CHANCE := 0.5       # chance per decision he resets (else the chain goes on: pull-up, kick-out, ...)
 const READ_RESET_TIME := 1.2         # seconds he dribbles back out to the top or a wing (no sprint)
 const READ_RESET_CD := 5.0           # seconds before he resets again
+
+# ---- P13-07 off-ball and transition reads (docs/ai-plan.md 1.2 points 5 and 6). Every CPU player off the ball and
+# every CPU handler in the backcourt, both teams, never the human and never a legacy player (AI_LEGACY_FLAG: the
+# Phase 12 offball_ai() and fast break run untouched, no extra roll). The numbers are reads.gd's ----
+# spot by openness and spacing (each spot change; the cut roll comes first as today)
+const READ_SPOT_VALUE_W := 0.5       # score: the spot's shot value (Reads.est_make() x its points; help defenders' contest) x this
+const READ_SPOT_SPACE_W := 0.6       # ... + room to the nearest teammate (his spot, or the ball) over READ_SPOT_SPACE_FT x this
+const READ_SPOT_SPACE_FT := 15.0     # ... (room past this counts the same)
+const READ_SPOT_TRAVEL_W := 0.012    # ... - this per foot he has to run to get there
+const READ_SPOT_JITTER := 0.4        # ... + a random 0..this (variety: the offense does not repeat itself)
+# drift on a drive: a teammate on the ball's side relocates to the open corner or wing
+const READ_DRIFT_DRIVE_FT := 18.0    # a drive: the handler inside this from the rim ...
+const READ_DRIFT_SPEED := 0.5        # ... moving at the rim at this share of his top speed or more
+const READ_DRIFT_MIN_FT := 15.0      # only a teammate at least this far out drifts (not a man in the post)
+const READ_DRIFT_MID_FT := 4.0       # a handler this close to the middle has both sides as "his side"
+const READ_DRIFT_AWAY_FT := 10.0     # the new spot is at least this far from the handler
+const READ_DRIFT_CHANCE := 0.7       # chance per drive he drifts (rolled once per drive)
+const READ_DRIFT_HOLD := 1.5         # he holds the new spot at least this long (no spot change)
+const READ_DRIFT_TRAVEL_W := 0.3     # the drift spot: its room (ft to the nearest opponent) - this per foot of the run
+# back-door cut: his man watches the ball
+const READ_BACKDOOR_OFF_FT := 6.0    # his man this far off him and closer to the ball than to him: watching the ball
+const READ_BACKDOOR_CHANCE := 0.12   # chance per look he cuts back door (x the crew's cut_chance lean)
+const READ_BACKDOOR_LOOK_CD := 2.5   # seconds between two looks
+const READ_BACKDOOR_CD := 4.0        # seconds after a back-door cut before the next one
+const READ_BACKDOOR_MAX := 0.8       # the chance never goes over this (the lob magnet's lean)
+# transition: numbers (Reads.numbers()) decide push or pull out; off the ball the wings run wide lanes, one trails
+const READ_LANE_T := 6.0             # seconds after his team gets the ball that the lanes run
+const READ_LANE_MID_FT := 4.0        # a lane runner this close to the middle takes the side away from the ball
+const READ_LANE_SPRINT_FT := 15.0    # a lane runner sprints while this far from his lane spot
+const READ_TRAIL_SPRINT_FT := 30.0   # the trailer only sprints while this far from his spot
+const READ_LANE_HOLD := 1.5          # after the lanes he holds his lane spot at least this long
+const READ_PULLOUT_MIN_FT := 16.0    # a push that lost its edge in the frontcourt this far out ...
+const READ_PULLOUT_CLOCK := 12.0     # ... with this much shot clock left is pulled out to the top ...
+const READ_PULLOUT_TIME := 1.0       # ... for this many seconds (P13-04's reset move, no sprint)
+const READ_PULLOUT_CHANCE := 0.7     # ... at this chance, rolled once per possession
+const READ_OFFBALL_TICK := 0.1       # seconds between a CPU's off-ball reads (lanes, drive, back door; not every frame)
+const READ_PUSH_TICK := 0.2          # seconds between a CPU handler's numbers reads (a new possession reads at once)
 
 # ---- alley-oop (P2-09; owner Q5: automatic. The lob rule itself is ball.is_lob_target) ----
 const ALLEY_JUMP_TIME := 0.6      # seconds in the air for an alley-oop dunk
@@ -2431,6 +2477,9 @@ func boxout_spot() -> Vector2:
 	return o.position + line.normalized() * minf(BOXOUT_FT * game.FT, line.length() * 0.5)
 
 func offball_ai(delta: float, hoop: Vector2) -> void:
+	if not ai_legacy:
+		_read_offball(delta, hoop)   # P13-07: the reads (spots, drift, back door, lanes); below is the Phase 12 brain
+		return
 	spot_timer -= delta
 	if alley_cut:
 		target = alley_spot()     # cutting to the rim for a lob
@@ -2471,6 +2520,9 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 	var dist_ft := to_hoop.length() / FT
 	speed_mult = 1.0
 	var fast_break := opponents_ahead(hoop) <= 1 and dist_ft > CPU_BREAK_FT
+	if not ai_legacy:
+		fast_break = _read_push(hoop, delta) and dist_ft > CPU_BREAK_FT   # P13-07: push only with the numbers
+		_read_try_pullout(hoop, dist_ft, fast_break)
 	if not game.in_frontcourt(position, team):
 		target = spot_pos(hoop, 0)
 		if fast_break:
@@ -2755,6 +2807,273 @@ func _read_try_reset(hoop: Vector2, dist_ft: float) -> bool:
 	_read_reset_t = READ_RESET_TIME
 	_read_reset_cd = READ_RESET_CD
 	game.stat("read_resets_t%d" % team)
+	return true
+
+# ---------------- P13-07 off-ball and transition reads ----------------
+
+# --ai-cost: the time since t0 goes into main.gd's read count
+func _read_cost(t0: int) -> void:
+	if game.ai_cost:
+		game.ai_cost_add(Time.get_ticks_usec() - t0)
+
+# The handler's numbers (Reads.numbers(): us up with the ball or ahead of it vs them back, _read_edge): more of us =
+# push it (the fast break), else he walks it up and sets up
+var _read_edge := false
+var _read_push_t := 0.0           # seconds to the next numbers read
+var _read_push_g := -100.0        # gain_time() of the last one (a new possession reads at once)
+func _read_push(hoop: Vector2, delta: float) -> bool:
+	var g: float = game.gain_time()
+	_read_push_t -= delta
+	if _read_push_t > 0.0 and _read_push_g == g:
+		return _read_edge
+	_read_push_t = READ_PUSH_TICK
+	_read_push_g = g
+	var t0: int = Time.get_ticks_usec() if game.ai_cost else 0
+	_read_opps.clear()
+	for o in game.teams[1 - team]:
+		_read_opps.append(o.position)
+	_read_mates.clear()
+	for m in game.teams[team]:
+		_read_mates.append(m.position)
+	var n: Vector2i = Reads.numbers(position, hoop, _read_mates, _read_opps)
+	_read_edge = n.x > n.y
+	_read_cost(t0)
+	return _read_edge
+
+# A push is counted once per possession (read_pushes). A push that lost its edge (they got back) in the frontcourt,
+# READ_PULLOUT_MIN_FT+ out with READ_PULLOUT_CLOCK on the clock and the lane shut, is pulled out to the top for
+# READ_PULLOUT_TIME (P13-04's reset move) at READ_PULLOUT_CHANCE, rolled once per possession (read_pullouts)
+func _read_try_pullout(hoop: Vector2, dist_ft: float, pushing: bool) -> void:
+	var g: float = game.gain_time()
+	if pushing:
+		if _read_push_gain != g:
+			_read_push_gain = g
+			game.stat("read_pushes_t%d" % team)
+		return
+	if _read_push_gain != g or _read_pullout_gain == g or _read_edge:
+		return
+	if not game.in_frontcourt(position, team) or dist_ft <= READ_PULLOUT_MIN_FT or game.shot_clock < READ_PULLOUT_CLOCK:
+		return
+	if _read_reset_t > 0.0 or cpu_drive_t > 0.0 or lane_open(hoop):
+		return
+	_read_pullout_gain = g
+	if game.rng.randf() >= READ_PULLOUT_CHANCE:
+		return
+	_read_reset_to = spaced_spot(hoop, spot_pos(hoop, 0))
+	_read_reset_t = READ_PULLOUT_TIME
+	_read_reset_cd = maxf(_read_reset_cd, READ_RESET_CD)
+	game.stat("read_pullouts_t%d" % team)
+
+# offball_ai() with the reads: the cut stays (try_cpu_cut(), its roll first at each spot change, as today); in
+# transition the lanes; else a back-door cut when his man watches the ball, a drift on a drive, and each spot change
+# picks by openness and spacing (_read_pick_spot()). The signature moves, the room for the handler and the fast break
+# sprint as today.
+func _read_offball(delta: float, hoop: Vector2) -> void:
+	spot_timer -= delta
+	_read_bd_cd = maxf(0.0, _read_bd_cd - delta)
+	if alley_cut:
+		target = alley_spot()     # cutting to the rim for a lob
+		cpu_turbo_want = true
+		return
+	_read_push_t = 0.0   # with the ball again: a fresh numbers read
+	var ball = game.ball
+	var holder = ball.holder if ball.state == ball.HELD else null
+	var mine: bool = holder != null and holder != self and holder.team == team
+	_read_ob_t -= delta
+	if not mine:
+		_read_lane_on = false
+	elif _read_ob_t <= 0.0:
+		_read_ob_t = READ_OFFBALL_TICK   # the reads every READ_OFFBALL_TICK, not every frame
+		var t0: int = Time.get_ticks_usec() if game.ai_cost else 0
+		_read_lane_on = _read_lanes(hoop, holder)
+		var cut: bool = not _read_lane_on and _read_offball_moves(hoop, holder)
+		_read_cost(t0)
+		if cut:
+			return   # a back-door cut
+	if not _read_lane_on and spot_timer <= 0.0:
+		spot_timer = game.rng.randf_range(2.5, 5.0)
+		if try_cpu_cut(hoop):
+			return
+		var t1: int = Time.get_ticks_usec() if game.ai_cost else 0
+		_read_pick_spot(hoop)
+		_read_cost(t1)
+	var lane: bool = _read_lane_on
+	target = spaced_spot(hoop, spot_pos(hoop, spot_index))
+	if signature != "" and _sig_offball(hoop):
+		return   # P11-17 steal_break: running ahead after his steal
+	# stay out of the ball handler's way
+	if ball.holder != null and ball.holder != self:
+		var away: Vector2 = target - ball.holder.position
+		if away.length() < 8.0 * game.FT:
+			target = ball.holder.position + away.normalized() * 10.0 * game.FT
+	if lane:
+		cpu_turbo_want = _read_lane_turbo
+	elif ball.state == ball.HELD and opponents_ahead(hoop) <= 1 and position.distance_to(target) > 15.0 * game.FT:
+		cpu_turbo_want = true   # fill the lane on a fast break
+
+# A spot no other CPU teammate off the ball is using (the handler's and the human's spot_index are stale)
+func _read_spot_used(k: int) -> bool:
+	for m in game.teams[team]:
+		if m != self and m.spot_index == k and not m.has_ball() and not game.is_human(m):
+			return true
+	return false
+
+# Where a teammate stands for spacing: the ball, the human or a cutter where they are, a CPU teammate at his spot
+func _read_mate_spot(hoop: Vector2, m) -> Vector2:
+	if m.has_ball() or game.is_human(m) or m.alley_cut:
+		return m.position
+	return spaced_spot(hoop, spot_pos(hoop, m.spot_index))
+
+# Each spot change: score every free spot (not mine now) by its shot value for me (Reads.est_make() with the nearest
+# opponent but my own man as the contest: my man follows me, the help is what stays), room to my teammates, the run
+# there and a little jitter (READ_SPOT_*); the best one wins (ties: the lower spot). read_spots counts the picks.
+func _read_pick_spot(hoop: Vector2) -> void:
+	_read_fill_opps()
+	var FT: float = game.FT
+	var need_pts: int = _read_need()
+	var rate: float = Ratings.shot_mult(rating("shooting"))
+	var best := -1
+	var best_s := -INF
+	for i in SPOTS.size():
+		if i == spot_index or _read_spot_used(i):
+			continue
+		var sp: Vector2 = spaced_spot(hoop, spot_pos(hoop, i))
+		var help := 99.0
+		for k in _read_opps.size():
+			if k != index:
+				help = minf(help, sp.distance_to(_read_opps[k]) / FT)
+		var three: bool = game.is_three(sp, hoop)
+		var v: float = Reads.shot_value(Reads.est_make(sp.distance_to(hoop) / FT, three, help, false, rate),
+				Reads.points_of(three), need_pts)
+		var room: float = READ_SPOT_SPACE_FT
+		for m in game.teams[team]:
+			if m != self:
+				room = minf(room, sp.distance_to(_read_mate_spot(hoop, m)) / FT)
+		var s: float = READ_SPOT_VALUE_W * v + READ_SPOT_SPACE_W * room / READ_SPOT_SPACE_FT \
+				- READ_SPOT_TRAVEL_W * sp.distance_to(position) / FT + game.rng.randf() * READ_SPOT_JITTER
+		if s > best_s:
+			best_s = s
+			best = i
+	if best >= 0:
+		spot_index = best
+		game.stat("read_spots_t%d" % team)
+
+# Transition (his team got the ball at most READ_LANE_T ago, the ball or he still in the backcourt): the teammate
+# nearer the hoop runs the wide lane to the corner on his side (away from the ball when he is in the middle), the
+# other trails to the elbow on his side. Sets target, spot_index and _read_lane_turbo. False: no transition.
+# (P13-10 may hand the trailer's role to a POST by type; today the man further back trails.)
+func _read_lanes(hoop: Vector2, holder) -> bool:
+	if game.gain_team() != team or game.rules.play_time - game.gain_time() > READ_LANE_T:
+		return false
+	if game.in_frontcourt(holder.position, team) and game.in_frontcourt(position, team):
+		return false
+	var FT: float = game.FT
+	var my_d: float = position.distance_to(hoop)
+	var trail := false
+	for m in game.teams[team]:
+		if m != self and m != holder:
+			var od: float = m.position.distance_to(hoop)
+			trail = my_d > od or (my_d == od and index > m.index)
+	var off_y: float = position.y - hoop.y
+	var side: float = signf(off_y)
+	if absf(off_y) < READ_LANE_MID_FT * FT:
+		var hy: float = holder.position.y - hoop.y
+		side = -signf(hy) if hy != 0.0 else (1.0 if index % 2 == 0 else -1.0)
+	var sy: float = side * game.inward(hoop)
+	var k: int
+	if trail:
+		k = 7 if sy < 0.0 else 8
+	else:
+		k = 3 if sy < 0.0 else 4
+	spot_index = k
+	target = spaced_spot(hoop, spot_pos(hoop, k))
+	spot_timer = maxf(spot_timer, READ_LANE_HOLD)
+	_read_lane_turbo = position.distance_to(target) > (READ_TRAIL_SPRINT_FT if trail else READ_LANE_SPRINT_FT) * FT
+	var g: float = game.gain_time()
+	if _read_lane_gain != g:
+		_read_lane_gain = g
+		game.stat(("read_trails_t%d" if trail else "read_lanes_t%d") % team)
+	return true
+
+# The half court with a teammate on the ball: his drive (inside READ_DRIFT_DRIVE_FT, at the rim at READ_DRIFT_SPEED of
+# his speed) is read once (_read_try_drift()); with no drive, a back-door look (_read_try_backdoor()). True: a cut
+# started (target set)
+func _read_offball_moves(hoop: Vector2, holder) -> bool:
+	var to_rim: Vector2 = hoop - holder.position
+	var hd: float = to_rim.length()
+	var driving: bool = hd > 1.0 and hd <= READ_DRIFT_DRIVE_FT * game.FT and game.in_frontcourt(holder.position, team) \
+			and holder.velocity.dot(to_rim / hd) >= READ_DRIFT_SPEED * holder.speed
+	if driving:
+		if not _read_drive_seen:
+			_read_drive_seen = true
+			_read_try_drift(hoop, holder)
+		return false
+	_read_drive_seen = false
+	return _read_try_backdoor(hoop, holder)
+
+# A drive on my side (or from the middle; me READ_DRIFT_MIN_FT+ out): at READ_DRIFT_CHANCE I relocate to the most
+# open free spot on the arc on my side or the top, READ_DRIFT_AWAY_FT+ from the handler, and hold it (read_drifts)
+func _read_try_drift(hoop: Vector2, holder) -> void:
+	var FT: float = game.FT
+	if position.distance_to(hoop) < READ_DRIFT_MIN_FT * FT or not game.in_frontcourt(position, team):
+		return
+	var hy: float = holder.position.y - hoop.y
+	var my: float = position.y - hoop.y
+	var mid: float = READ_DRIFT_MID_FT * FT
+	if absf(hy) >= mid and absf(my) >= mid and signf(hy) != signf(my):
+		return   # the drive is on the other side
+	if game.rng.randf() >= READ_DRIFT_CHANCE:
+		return
+	_read_fill_opps()
+	var best := -1
+	var best_s := -INF
+	for k in [0, 1, 2, 3, 4]:
+		if k == spot_index or _read_spot_used(k):
+			continue
+		var sp: Vector2 = spaced_spot(hoop, spot_pos(hoop, k))
+		if sp.distance_to(holder.position) < READ_DRIFT_AWAY_FT * FT:
+			continue
+		if k != 0 and absf(my) >= mid and signf(sp.y - hoop.y) != signf(my):
+			continue   # my side of the floor, or the top
+		var s: float = minf(Reads.open_ft(sp, _read_opps), READ_SPOT_SPACE_FT) \
+				- sp.distance_to(position) / FT * READ_DRIFT_TRAVEL_W
+		if s > best_s:
+			best_s = s
+			best = k
+	if best < 0:
+		return
+	spot_index = best
+	spot_timer = maxf(spot_timer, READ_DRIFT_HOLD)
+	game.stat("read_drifts_t%d" % team)
+
+# His man watches the ball (READ_BACKDOOR_OFF_FT+ off me and closer to the ball than to me), the ball and I in the
+# frontcourt, me CPU_CUT_MIN_FT+ out: a look every READ_BACKDOOR_LOOK_CD, a back-door cut at READ_BACKDOOR_CHANCE (x the
+# crew's cut_chance lean; the lob magnet more, at most READ_BACKDOOR_MAX). The cut is today's (alley_cut, rim_cuts)
+# plus read_backdoors
+func _read_try_backdoor(hoop: Vector2, holder) -> bool:
+	if _read_bd_cd > 0.0:
+		return false
+	var FT: float = game.FT
+	if not game.in_frontcourt(holder.position, team) or not game.in_frontcourt(position, team) \
+			or position.distance_to(hoop) < CPU_CUT_MIN_FT * FT:
+		return false
+	var man = game.teams[1 - team][index]
+	var off: float = man.position.distance_to(position)
+	if off < READ_BACKDOOR_OFF_FT * FT or man.position.distance_to(game.ball.position) >= off:
+		return false
+	_read_bd_cd = READ_BACKDOOR_LOOK_CD
+	var p: float = READ_BACKDOOR_CHANCE * Difficulty.value(team, "cut_chance", CPU_CUT_CHANCE) / CPU_CUT_CHANCE
+	if signature == SIG_LOB_MAGNET:
+		p *= LOB_MAGNET_CUT_CHANCE / CPU_CUT_CHANCE
+	if game.rng.randf() >= minf(p, READ_BACKDOOR_MAX):
+		return false
+	_read_bd_cd = READ_BACKDOOR_CD
+	alley_cut_t = CPU_CUT_TIME
+	alley_cut = true
+	game.stat("rim_cuts_t%d" % team)
+	game.stat("read_backdoors_t%d" % team)
+	target = alley_spot()
+	cpu_turbo_want = true
 	return true
 
 # True while the human's call for the ball (human_input.gd, P2-10) is live and I'm the teammate who would answer it,

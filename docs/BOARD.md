@@ -105,8 +105,20 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `--titletest`, `--backtest`, `--trip-test --screens` pass | P13-01
 
 ### Wave 3
-- **P13-07** | TODO | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
+- **P13-07** | REVIEW | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
   backcourt part of `handler_ai()`) | spots, drift, back-door read, push or pull out; legacy exact | P13-04
+  Note: a reading CPU off the ball runs `_read_offball()` (the legacy body of `offball_ai()` untouched): spot changes
+  by shot value (help defenders' contest), room to teammates, the run there and jitter (`_read_pick_spot()`,
+  `read_spots_t`); a drive on his side relocates him to the open arc spot (`read_drifts_t`); his man watching the
+  ball 6 ft+ off: back-door cut (`read_backdoors_t`, also `rim_cuts_t`); transition `READ_LANE_T` 6 s: the man nearer
+  the hoop runs the wide lane to the corner (`read_lanes_t`), the other trails to the elbow (`read_trails_t`). The
+  handler pushes only with `Reads.numbers()` in his favour (`read_pushes_t`); a push that lost its edge is pulled out
+  to the top (`read_pullouts_t`, P13-04's reset move; this part runs in the frontcourt). Reads tick every 0.1 s
+  (numbers 0.2 s). Seeded `--ai-legacy both` byte for byte with 9dfc061 (2 seeds); seeded reads game repeats. 24
+  games: shots 56.1, FG 56.1%, 10.2 min, loser 16.0, fouls 2.6, OOB 1.0, intercepts 0.7, OREB 23.5% (head 9dfc061,
+  16 games: 59.7, 51.6%, 10.2, 17.2, 25.0%); per game drifts 16, back doors 12, pushes 32, pull-outs 13, lanes 57 /
+  trails 60 (player runs). `--ai-cost` 13.5 us/frame (head 10.1). The new counters are not in main.gd's `READS` line
+  yet (main.gd not in this task); they print in the stats.
 - **P13-08** | TODO | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
   `read_strength` / `help_react` (Q4), the crew lean (Q2); `--ratingtest` OK | P13-04, P13-05
 - **P13-09** | TODO | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
