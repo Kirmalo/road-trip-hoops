@@ -63,8 +63,14 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `playstyle` keys only), `scripts/main.gd` (`--styletest`, `--readtest` hooks only) | the approved tables;
   `Styles.type_of()` for all 47 players, the 24 legends and ""; `Styles.tag()`; STYLETEST OK; boss names checked;
   seeded `--autoplay` byte for byte | P13-00
-- **P13-02** | TODO | Baseline numbers | qa | `docs/qa/phase13-baseline.md` | 200 `--autoplay` per level, the
+- **P13-02** | REVIEW | Baseline numbers | qa | `docs/qa/phase13-baseline.md` | 200 `--autoplay` per level, the
   phase8-ramp cells, the Chapter 1-4 challenge rates, the era team cells, on the plan's head | P13-00
+  Note: measured on `96c33f2`, 750 games, 0 errors, 0 shot-clock violations. The shared machine forced cuts. Levels ran
+  150 each: RED Easy 22.7 / Normal 35.3 / Hard 45.3 / LEGEND 66.7 (SE 3.4-4.1). Plan 6.1's Phase 3 row (Hard 62) is
+  stale; the doc proposes 23 / 35 / 45 / 67 as targets. Ramp boss games at 4 per city: lower bound 40.6%, upper bound
+  (with a drafted legend) 50.0%. Chapter 4 at 6 per cell: N 47.2 / H 30.6, finale 4/6 and 1/6. Cut: the ramp level
+  row, Chapters 1-3 and the era team cells (commands in the doc). FG about 55% and about 60 shots: the bands need
+  updating.
 - **P13-03** | REVIEW | The read layer | gameplay B | `scripts/reads.gd` (new) | pure functions and constants of
   plan 1.2-1.3; `Reads.self_test()`; `shot_probability()` checked side-effect free | P13-00
   Note: `scripts/reads.gd` static, reads nothing from the game (callers pass positions, ratings, clocks); shot value
