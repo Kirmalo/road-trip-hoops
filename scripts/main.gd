@@ -1444,6 +1444,10 @@ func _reads_summary() -> String:
 				TEAM_NAMES[t], g.call("read_helps_t%d" % t), g.call("read_splits_t%d" % t),
 				g.call("read_closeouts_t%d" % t), g.call("read_stops_t%d" % t), g.call("read_sprint_backs_t%d" % t),
 				g.call("read_poke_safe_t%d" % t), g.call("read_poke_cross_t%d" % t)]
+		line += " drifts %d backdoors %d pushes %d pullouts %d lanes %d trails %d spots %d" % [   # P13-07's
+				g.call("read_drifts_t%d" % t), g.call("read_backdoors_t%d" % t), g.call("read_pushes_t%d" % t),
+				g.call("read_pullouts_t%d" % t), g.call("read_lanes_t%d" % t), g.call("read_trails_t%d" % t),
+				g.call("read_spots_t%d" % t)]
 	return line
 
 # P12-22: a field goal p takes now is a putback (his team's offensive rebound at most PUTBACK_SECS ago; the

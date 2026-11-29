@@ -141,8 +141,21 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   bad shots halved, helps, closeouts, legacy byte for byte, `--ai-cost` | P13-04, P13-05 merged
 
 ### Wave 4
-- **P13-10** | TODO | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
+- **P13-10** | REVIEW | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
   point of use via `Styles.value()`; `--style` test flag; `STYLES` line | P13-07, P13-08
+  REVIEW: every plan 2.1 key read through `player.sv()` = `Styles.value(style_id, key, base)` on the read brain only
+  (base = today's constant after `Difficulty.value_for()`, then the twist; a signature's own number replaces the
+  type); the human's player and legacy slots get `base`. Bosses play their playstyle table's type keys (boss-only keys
+  left to P13-12). New behaviours: `spots` (+0.35 on a liked spot in `_read_pick_spot()`), `post_up`
+  (`_read_post()`: back-down up to 1.5 s, then the close shot; CPU pokes x0.5 on him), `crash` / `leak` (one roll per
+  shot in `rebound_ai()`), `deny` (`defense._deny()`), POST trails in `_read_lanes()`, `long_lean` = the man's
+  `three_chance`. `drive` = the open-lane sprint gap and the reset chance; `tempo` = `CPU_BREAK_FT`, the push edge
+  (types keep today's, tempo 1.4+ pushes even numbers), pull-outs, lane sprints; `usage` = the mate's over the
+  passer's. `--style <type>[,...]` (STYLE TEST lines), `STYLES` line per game; counters `style_*_t<team>`. P13-08
+  hooks applied (read_strength, value_for, help_react); `READS` line has P13-07's counters. Seeded `--ai-legacy
+  both` byte for byte with 7ccc338 (5 runs: Hard, Normal, Easy, `--humantest`, era twist); types off on Hard = 7ccc338
+  byte for byte (the hooks). 24 natural games: shots 57.0, FG 54.3%, 9.9 min, loser 15.9, fouls 2.7, OOB 0.9, OREB
+  28.0%, intercepts 0.2. `--ai-cost` 28.5 us/frame (head 23.2). Self tests OK.
 - **P13-11** | REVIEW | Legend and era team type checks | gameplay B | `scripts/era_teams.gd` (`self_test()`),
   `scripts/legends.gd` (`self_test()`) | `--legendtest` holds the shape rule's 24 and the era teams | P13-01
   - Note (P13-11): `Legends.self_test()` works the plan 2.4 rule out on its own from each shape and checks styles.gd's

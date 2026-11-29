@@ -9,6 +9,7 @@ const Ratings = preload("res://scripts/ratings.gd")         # stat -> gameplay m
 const Twists = preload("res://scripts/twists.gd")           # Phase 6 city twists (speed, turbo, stamina, wet grip)
 const Sheets = preload("res://scripts/sheets.gd")           # sprite sheet formats v1 / v2 (P6-05; drawing only)
 const Reads = preload("res://scripts/reads.gd")             # P13-04: the read layer (static, pure: shot value, pass safety, lanes)
+const Styles = preload("res://scripts/styles.gd")           # P13-10: the type tables (Styles.value(), spots(), type_of())
 
 var game
 var team := 0
@@ -326,6 +327,16 @@ var _read_push_gain := -100.0     # P13-07: gain_time() of the possession this h
 var _read_pullout_gain := -100.0  # P13-07: gain_time() of the possession he pulled out (once)
 var _read_ob_t := 0.0             # P13-07: seconds to the next off-ball read
 var _read_lane_on := false        # P13-07: the last off-ball read put him in a transition lane
+var style_id := ""                # P13-10: the id his type is read by (Styles.value()): his pid, or a --style stand-in
+var style_name := ""              # his type or a boss's playstyle (Styles.type_of()); the STYLES line
+var _style_on := false            # his table has keys (ALL-AROUND: every key is today's value, no lookups)
+var _style_test := false          # --style set it
+var _styles_printed := false      # the STYLES line of this game is out (BLUE 0 prints it)
+var post_t := 0.0                 # P13-10 post_up: seconds left backing his man down (defense.gd pokes less)
+var _post_check := false          # a new catch: the post-up is looked at once
+var _post_kick_tried := false     # the double team's kick-out was tried in this back-down
+var _style_reb_serial := -1       # game.shot_serial of the last crash / leak roll ...
+var _style_reb_on := false        # ... and what it said
 
 # ---- pump fake (P2-06; owner Q2: only away from the rim, where the shot meter shows) ----
 const PUMP_TAP_MAX := 0.15        # human: A released this soon after the meter started = pump fake (human_input.SHORT_TAP_MAX)
@@ -524,6 +535,27 @@ const READ_PULLOUT_CHANCE := 0.7     # ... at this chance, rolled once per posse
 const READ_OFFBALL_TICK := 0.1       # seconds between a CPU's off-ball reads (lanes, drive, back door; not every frame)
 const READ_PUSH_TICK := 0.2          # seconds between a CPU handler's numbers reads (a new possession reads at once)
 
+# ---- P13-10 types (docs/ai-plan.md 2.1-2.2 and part 4; the tables are styles.gd). Every CPU player on the read brain
+# plays his type's keys at their point of use through Styles.value() (sv()); never the human's player and never a
+# legacy slot (AI_LEGACY_FLAG: the Phase 12 game exactly, no extra roll). A boss plays his playstyle table's type keys
+# (the boss-only keys are P13-12's). The order at a point of use: today's constant, the level and the crew lean
+# (Difficulty.value_for()), the type, the twist; a signature's own number replaces the value where it does today ----
+const STYLE_TEST_FLAG := "--style"   # test only: -- --style <type>[,<type>,<type>] gives BLUE these types (one: all 3;
+                                     # else type i for player i, "-" = his own); prints STYLE TEST BLUE <i> <type>
+const STYLE_SPOT_LIKE := 0.35        # spot pick score + this on a spot his type likes (Styles.spots(); [] = any spot) ...
+const STYLE_SPOT_FIRST := 0.1        # ... + this more on a spot of his first-listed group
+const STYLE_DRIVE_OPEN_FT := 6.0     # drive: the open-lane sprint needs his man this far off (today's 6 ft) / his drive
+const STYLE_PUSH_EDGE := 0.5         # tempo: the push read needs (ours - theirs) > this - STYLE_TEMPO_EDGE x (tempo - 1)
+const STYLE_TEMPO_EDGE := 2.5        # (tempo 1.0: ours > theirs, today; the types' 0.85..1.2 keep it, 1.4+ pushes even)
+const POST_UP_FT := 14.0             # post_up: a catch this close to the rim (plan 2.1) ...
+const POST_CATCH_T := 0.3            # ... (looked at no later than this after the catch) ...
+const POST_UP_MAN_FT := 4.0          # ... with a man this close: at his post_up chance he backs him down ...
+const POST_BACKDOWN_T := 1.5         # ... for up to this long (POST_BACKDOWN_T, plan 2.1) ...
+const POST_BACKDOWN_SPEED := 0.45    # ... at this share of his speed, no sprint ...
+const POST_SHOT_FT := 7.0            # ... and goes up once this close (or the time is up): a close shot
+const POST_DOUBLE_FT := 6.0          # a second defender this close while he backs down: he looks to kick it out (once)
+const STYLE_LEAK_FT := 10.0          # leak: on the other team's shot he runs to this far past half court, his way
+
 # ---- alley-oop (P2-09; owner Q5: automatic. The lob rule itself is ball.is_lob_target) ----
 const ALLEY_JUMP_TIME := 0.6      # seconds in the air for an alley-oop dunk
 const ALLEY_JUMP_PX := 36.0       # its jump height (a normal dunk is DUNK_JUMP_PX)
@@ -648,6 +680,7 @@ func setup(g, t: int, i: int, tex: Texture2D, pdict: Dictionary = {}) -> void:
 	ratings = (RATINGS_BY_INDEX[i] as Dictionary).duplicate()
 	_apply_pdict(pdict)
 	_apply_sig_test()
+	_apply_style()
 	speed = Ratings.speed_px(BASE_SPEED, rating("speed")) * Twists.value("speed_mult", 1.0)   # crowd 1.04, sand 0.9
 	if t == Difficulty.CPU_TEAM and i == 0:
 		Difficulty.init_once()   # saved level, then --difficulty (autoplay/humantest default to Hard)
@@ -720,6 +753,86 @@ func _apply_sig_test() -> void:
 	signature = id
 	_sig_print = true
 	print("SIGNATURE TEST BLUE %d %s" % [index, id])
+
+# P13-10: his type by his id (Styles.type_of(): a crew player's type, a boss's playstyle, a legend's shape type, else
+# ALL-AROUND); on BLUE, STYLE_TEST_FLAG may hand him another one for the run
+func _apply_style() -> void:
+	style_id = pid
+	style_name = Styles.type_of(pid)
+	if team == 0:
+		var want: String = _style_test_arg()
+		if want != "":
+			style_name = want
+			style_id = _style_proxy(want)
+			_style_test = true
+			print("STYLE TEST BLUE %d %s" % [index, want])
+	_style_on = not Styles.table_named(style_name).is_empty()
+
+# STYLE_TEST_FLAG's type for this BLUE player ("" = his own): a type (shooter, all_around, ...) or a playstyle name
+# (no_fly_zone); an unknown name is ignored (printed)
+func _style_test_arg() -> String:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var v := ""
+	for i in args.size():
+		if args[i].begins_with(STYLE_TEST_FLAG + "="):
+			v = args[i].get_slice("=", 1)
+		elif args[i] == STYLE_TEST_FLAG and i + 1 < args.size():
+			v = args[i + 1]
+	var ids: PackedStringArray = v.split(",", false)
+	if ids.is_empty():
+		return ""
+	var tok: String = (ids[0] if ids.size() == 1 else (ids[index] if index < ids.size() else "")).strip_edges()
+	if tok == "" or tok == "-":
+		return ""
+	var up: String = tok.to_upper()
+	for cand in [up, up.replace("_", "-"), up.replace("_", " ")]:
+		if Styles.TYPES.has(cand) or Styles.is_playstyle(cand):
+			return cand
+	if up == "ALLAROUND":
+		return Styles.ALL_AROUND
+	print("STYLE TEST: unknown type '%s' for BLUE %d (his own plays)" % [tok, index])
+	return ""
+
+# an id whose table is this type or playstyle (the first crew row that has it), so every key still goes through
+# Styles.value(id, ...); ALL-AROUND (or none found): "" = today's values
+static func _style_proxy(style_name: String) -> String:
+	if style_name == Styles.ALL_AROUND:
+		return ""
+	for id in Styles.Cities.PLAYERS:
+		if Styles.type_of(str(id)) == style_name:
+			return str(id)
+	return ""
+
+# P13-10: a type key at its point of use for this CPU player: Styles.value() of his table on `base` (today's value
+# after the level and the crew lean); `base` itself on the legacy brain, for the human's player and for ALL-AROUND
+func sv(key: String, base: float) -> float:
+	if ai_legacy or not _style_on or game.is_human(self):
+		return base
+	return Styles.value(style_id, key, base)
+
+# his type's multiplier as the others read him (a teammate's usage, a defender's long_lean): his table even while
+# the human steers him; 1.0 on the legacy brain
+func type_mult(key: String) -> float:
+	if ai_legacy or not _style_on:
+		return 1.0
+	return Styles.value(style_id, key, 1.0)
+
+# the STYLES line (test runs, once per game): every player's id and type; "human", "legacy", "test" (--style) marks
+func _styles_line() -> String:
+	var line := "STYLES"
+	for t in 2:
+		var parts: Array = []
+		for pl in game.teams[t]:
+			var marks: String = ""
+			if game.is_human(pl):
+				marks += " human"
+			if pl.ai_legacy:
+				marks += " legacy"
+			if pl._style_test:
+				marks += " test"
+			parts.append("%d %s %s%s" % [pl.index, pl.pid if pl.pid != "" else "-", pl.style_name, marks])
+		line += " | %s %s" % ["BLUE" if t == 0 else "RED", ", ".join(PackedStringArray(parts))]
+	return line
 
 # P9-24: the match dict's mentor perk; anything but a well-formed perk on BLUE leaves him without one
 func _apply_perk(pk) -> void:
@@ -805,6 +918,10 @@ func update(delta: float, is_human: bool, input_vec: Vector2) -> void:
 			cross_t = 0.0
 	if team == 0 and index == 0:
 		game.stat("frames")
+		if not _styles_printed:
+			_styles_printed = true   # P13-10: the STYLES line, once per game (test runs)
+			if OS.get_cmdline_user_args().size() > 0:
+				print(_styles_line())
 	var desired := Vector2.ZERO
 	var want_turbo := false
 	if rim_kind != "":
@@ -2218,6 +2335,7 @@ func ai(delta: float) -> void:
 	if not has_ball():
 		_cpu_had_ball = false
 		_read_reset_t = 0.0   # P13-04: a reset ends with the ball
+		post_t = 0.0          # P13-10: so does a back-down
 		if not (ball.state == ball.PASS and ball.receiver == self):
 			kick_catch = false
 
@@ -2261,6 +2379,7 @@ func ai(delta: float) -> void:
 				kick_catch = false
 				decision_timer = minf(decision_timer, CPU_CATCH_DECIDE)   # just caught it: catch and shoot
 				_cpu_catch_t = 0.0
+				_post_check = true   # P13-10: a post-up is looked at once per catch (read brain only)
 			_cpu_catch_t += delta
 			handler_ai(delta, my_hoop)
 		else:
@@ -2320,7 +2439,7 @@ func _cpu_cross_chance() -> float:
 		return HESITATION_CPU_CROSS
 	if signature == SIG_STEP_BACK:
 		return STEP_BACK_CPU_CROSS
-	return CPU_CROSS_CHANCE
+	return sv("cross_chance", CPU_CROSS_CHANCE)   # P13-10: his type's (today's on the legacy brain)
 
 # ---------------- free throws (P3-06) ----------------
 
@@ -2385,6 +2504,15 @@ func rebound_ai(phase: String, delta: float) -> bool:
 		var man = game.teams[1 - team][index]
 		var crash: bool = game.is_chaser(self) or man.position.distance_to(hoop) > REB_BOX_RANGE_FT * game.FT \
 				or (man == game.rebound_shooter() and not man.reb_follow)
+		if _style_on and not ai_legacy and not game.is_chaser(self) and _style_reb_roll("leak") \
+				and not (loose and position.distance_to(ball.position) < REB_HELP_FT * game.FT):
+			# P13-10 leak: he leaves the glass to his mates and runs out early for the outlet (no box-out)
+			var ah: Vector2 = game.attack_hoop(team)
+			target = Vector2(game.COURT_W / 2.0 - game.inward(ah) * STYLE_LEAK_FT * game.FT,
+					lerpf(position.y, game.COURT_H / 2.0, 0.5))
+			cpu_turbo_want = position.distance_to(target) > 6.0 * game.FT
+			game.stat("style_leak_frames_t%d" % team)
+			return true
 		if loose and (crash or position.distance_to(ball.position) < REB_HELP_FT * game.FT):
 			target = ball.position
 			cpu_turbo_want = position.distance_to(target) > 3.0 * game.FT
@@ -2415,7 +2543,27 @@ func rebound_ai(phase: String, delta: float) -> bool:
 		cpu_turbo_want = position.distance_to(target) > (3.0 if loose else 6.0) * game.FT
 		game.stat("sig_putback_crash_frames_t%d" % team)
 		return true
+	if _style_on and not ai_legacy and self != game.rebound_shooter() and _style_reb_roll("crash"):
+		# P13-10 crash: on a teammate's miss he crashes the offensive glass too (the chaser's spot, or the loose ball)
+		target = ball.position if loose else hoop + out * REB_OFF_SPOT_FT * game.FT
+		cpu_turbo_want = position.distance_to(target) > (3.0 if loose else 6.0) * game.FT
+		if _reb_sealed(target):
+			speed_mult = REB_SEALED_MULT
+			cpu_turbo_want = false
+		game.stat("style_crash_frames_t%d" % team)
+		return true
 	return false   # the others stay on their spots (offball_ai)
+
+# P13-10 crash / leak (his type's "=" key, the chance): rolled once per shot (game.shot_serial), only when his table
+# has it (no roll otherwise); counted style_crashes / style_leaks when it says yes
+func _style_reb_roll(key: String) -> bool:
+	if _style_reb_serial != game.shot_serial:
+		_style_reb_serial = game.shot_serial
+		var c: float = sv(key, 0.0)
+		_style_reb_on = c > 0.0 and game.rng.randf() < c
+		if _style_reb_on:
+			game.stat(("style_crashes_t%d" if key == "crash" else "style_leaks_t%d") % team)
+	return _style_reb_on
 
 # The human's box-out assist (no stick input; update() checks that): his velocity toward the box-out spot on the
 # attacker nearest him, or toward a loose ball within REB_HELP_FT; null when it doesn't apply.
@@ -2521,7 +2669,8 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 	speed_mult = 1.0
 	var fast_break := opponents_ahead(hoop) <= 1 and dist_ft > CPU_BREAK_FT
 	if not ai_legacy:
-		fast_break = _read_push(hoop, delta) and dist_ft > CPU_BREAK_FT   # P13-07: push only with the numbers
+		fast_break = _read_push(hoop, delta) and dist_ft > CPU_BREAK_FT / sv("tempo", 1.0)   # P13-07: push only with
+		# the numbers (P13-10: his tempo pushes from closer in, and sets the numbers edge he needs)
 		_read_try_pullout(hoop, dist_ft, fast_break)
 	if not game.in_frontcourt(position, team):
 		target = spot_pos(hoop, 0)
@@ -2567,20 +2716,22 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		target = hoop + Vector2(game.inward(hoop) * 3.0 * FT, 0)
 		cpu_turbo_want = true
 	# sprint on a fast break, or when the lane to the rim is open
-	if fast_break or (open_ft > (TOP_GEAR_CPU_OPEN_FT if signature == SIG_TOP_GEAR else 6.0) and dist_ft > 8.0 \
-			and lane_open(hoop)):
-		cpu_turbo_want = true   # (P12-17: the top gear man takes a smaller opening)
+	if fast_break or (open_ft > (TOP_GEAR_CPU_OPEN_FT if signature == SIG_TOP_GEAR else STYLE_DRIVE_OPEN_FT / sv("drive", 1.0)) \
+			and dist_ft > 8.0 and lane_open(hoop)):
+		cpu_turbo_want = true   # (P12-17: the top gear man takes a smaller opening; P13-10: a type's drive moves it)
 	if resetting:
 		cpu_turbo_want = false   # P13-04: a reset is no sprint
 	# the human called for the ball: no new shot, pass or move until the call is answered or ends
 	if cpu_call_hold():
 		return
+	if _style_on and not ai_legacy and _read_post(delta, hoop, dist_ft, open_ft):
+		return   # P13-10 post_up: backing his man down, then the close shot
 	# attack the rim: once per drive, maybe pull up early for a layup; at full speed close in, dunk
 	if dist_ft > LAYUP_RANGE + 2.0:
 		cpu_rim_rolled = false
 	elif dist_ft <= LAYUP_RANGE and dist_ft > dunk_range() and not cpu_rim_rolled:
 		cpu_rim_rolled = true
-		var lay_p: float = CPU_LAYUP_CHANCE if open_ft < CPU_LAYUP_GUARD_FT else CPU_LAYUP_OPEN_CHANCE
+		var lay_p: float = sv("layup_chance", CPU_LAYUP_CHANCE if open_ft < CPU_LAYUP_GUARD_FT else CPU_LAYUP_OPEN_CHANCE)
 		if signature == SIG_FINGER_ROLL:
 			lay_p = FINGER_ROLL_CPU_LAYUP   # P9-20: the finger roller goes up for it
 		elif signature == SIG_CRADLE:
@@ -2638,12 +2789,12 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 			and since_fake > 2.0 * PUMP_SCORE_WINDOW and game.rng.randf() < CPU_PUMP_CHANCE:
 		start_cpu_pump_fake()   # sell the shot to a defender right in front
 	elif dist_ft >= CPU_PULLUP_MIN_FT and dist_ft <= CPU_PULLUP_MAX_FT and not three \
-			and (open_ft >= CPU_PULLUP_ROOM_FT or guard_behind) and game.rng.randf() < Difficulty.value(team, "pullup_chance", CPU_PULLUP_CHANCE):
+			and (open_ft >= CPU_PULLUP_ROOM_FT or guard_behind) and game.rng.randf() < Difficulty.value_for(self, "pullup_chance", CPU_PULLUP_CHANCE):
 		game.stat("pullups_t%d" % team)
 		start_shot()
 	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else 0.0) \
 			and open_ft >= CPU_THREE_OPEN_FT \
-			and game.rng.randf() < Difficulty.value(team, "three_chance", CPU_THREE_CHANCE) * Twists.value("long_shot_mult", 1.0):
+			and game.rng.randf() < Difficulty.value_for(self, "three_chance", CPU_THREE_CHANCE) * Twists.value("long_shot_mult", 1.0):
 		# (a twist that makes long shots harder or easier makes the CPU take them less or more: wind, thin air)
 		game.stat("cpu_threes")
 		start_shot()
@@ -2678,7 +2829,9 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 	var urg: float = Reads.urgency(game.shot_clock, game.shot_clock_length())
 	var need_pts: int = _read_need()
 	var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), Reads.points_of(three), need_pts)
-	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK or Reads.clears_bar(my_v, urg)
+	# P13-08 read_strength (the level's), P13-10 his selectivity (over 1 picky, under 1 a gunner)
+	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK \
+			or Reads.clears_bar(my_v, urg, sv("selectivity", 1.0), Difficulty.value(team, "read_strength", 1.0))
 	if dist_ft < CPU_FINISH_FT:
 		start_shot()
 	elif game.shot_clock < CPU_CLOCK_SHOOT and dist_ft < CPU_CLOCK_SHOOT_FT:
@@ -2706,14 +2859,14 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 		cpu_side_t = CPU_CROSS_COMMIT
 		start_crossover((d * 0.4 - d.orthogonal() * cpu_side).normalized(), "cross")
 	elif step_side != 0.0 and open_ft < CPU_PUMP_FT and dist_ft > LAYUP_RANGE + 1.0 and dist_ft <= CPU_PUMP_MAX_FT \
-			and since_fake > 2.0 * PUMP_SCORE_WINDOW and game.rng.randf() < CPU_PUMP_CHANCE:
+			and since_fake > 2.0 * PUMP_SCORE_WINDOW and game.rng.randf() < sv("pump_chance", CPU_PUMP_CHANCE):
 		start_cpu_pump_fake()
-	elif dist_ft >= CPU_PULLUP_MIN_FT and dist_ft <= CPU_PULLUP_MAX_FT and not three \
-			and (open_ft >= CPU_PULLUP_ROOM_FT or guard_behind) and game.rng.randf() < Difficulty.value(team, "pullup_chance", CPU_PULLUP_CHANCE):
+	elif dist_ft >= CPU_PULLUP_MIN_FT and dist_ft <= CPU_PULLUP_MAX_FT and not three and (open_ft >= CPU_PULLUP_ROOM_FT \
+			or guard_behind) and game.rng.randf() < sv("pullup_chance", Difficulty.value_for(self, "pullup_chance", CPU_PULLUP_CHANCE)):
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "pullups_t%d" % team)
 	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else 0.0) \
-			and open_ft >= CPU_THREE_OPEN_FT \
-			and game.rng.randf() < Difficulty.value(team, "three_chance", CPU_THREE_CHANCE) * Twists.value("long_shot_mult", 1.0):
+			and open_ft >= CPU_THREE_OPEN_FT and game.rng.randf() \
+			< sv("three_chance", Difficulty.value_for(self, "three_chance", CPU_THREE_CHANCE)) * Twists.value("long_shot_mult", 1.0):
 		if _read_jumper(hoop, my_v, bar_ok, need_pts, "cpu_threes"):
 			cpu_three_try = shooting
 	elif dist_ft <= CPU_KICK_MAX_FT and (open_ft < CPU_KICK_PRESSURE_FT or not lane_open(hoop)) and try_cpu_kickout():
@@ -2722,7 +2875,7 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "")
 	elif open_ft > CPU_OPEN_SHOT_FT and dist_ft < CPU_OPEN_SHOT_RANGE and game.rng.randf() < CPU_OPEN_SHOT_CHANCE:
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "")
-	elif game.rng.randf() < (NO_LOOK_CPU_PASS if signature == SIG_NO_LOOK else CPU_PASS_CHANCE):
+	elif game.rng.randf() < (NO_LOOK_CPU_PASS if signature == SIG_NO_LOOK else sv("pass_chance", CPU_PASS_CHANCE)):
 		var mate = _read_best_pass(hoop, need_pts)
 		if mate != null and _read_pass_val > my_v:
 			_read_pass(mate)
@@ -2733,11 +2886,12 @@ func _read_jumper(hoop: Vector2, my_v: float, bar_ok: bool, need_pts: int, stat_
 	if not bar_ok:
 		game.stat("read_vetoes_t%d" % team)
 		var vm = _read_best_pass(hoop, need_pts)
-		if vm != null and _read_pass_val > my_v and game.rng.randf() < READ_VETO_PASS_CHANCE:
+		if vm != null and _read_pass_val > my_v and game.rng.randf() < sv("pass_chance", READ_VETO_PASS_CHANCE):
 			_read_pass(vm)
 		return false
 	var bm = _read_best_pass(hoop, need_pts)
-	if bm != null and Reads.pass_beats_shot(my_v, _read_pass_val) and game.rng.randf() < READ_BETTER_PASS_CHANCE:
+	if bm != null and Reads.pass_beats_shot(my_v, _read_pass_val, Difficulty.value(team, "read_strength", 1.0)) \
+			and game.rng.randf() < sv("pass_chance", READ_BETTER_PASS_CHANCE):
 		_read_pass(bm)
 		return false
 	if stat_key != "":
@@ -2766,6 +2920,9 @@ func _read_best_pass(hoop: Vector2, need_pts: int):
 	_read_fill_opps()
 	var best = null
 	_read_pass_val = -1.0
+	# P13-10 usage: a teammate's x his type's usage over mine (my shot is the yardstick: two SHOOTERs read each other as
+	# today, a PLAYMAKER looks for the SHOOTER, a SHOOTER keeps it from a LOCKDOWN); 1.0 for ALL-AROUND and legacy
+	var my_usage: float = type_mult("usage")
 	for mate in game.teams[team]:
 		if mate == self or not game.in_frontcourt(mate.position, team) or mate.is_airborne():
 			continue
@@ -2774,7 +2931,7 @@ func _read_best_pass(hoop: Vector2, need_pts: int):
 			continue
 		var mv: float = Reads.shot_value(game.shot_probability(mate, Reads.READ_QUALITY),
 				Reads.points_of(game.is_three(mate.position, hoop)), need_pts)
-		var pv: float = Reads.pass_value(mv, safe)
+		var pv: float = Reads.pass_value(mv, safe, mate.type_mult("usage") / my_usage)   # P13-10: his usage over mine
 		if pv > _read_pass_val:
 			_read_pass_val = pv
 			best = mate
@@ -2795,8 +2952,8 @@ func _read_try_reset(hoop: Vector2, dist_ft: float) -> bool:
 		return false
 	if Reads.drive_lane(position, hoop, _read_opps, _read_blocks) >= READ_SETTLE_LANE:
 		return false
-	if game.rng.randf() >= READ_RESET_CHANCE:
-		return false
+	if game.rng.randf() >= READ_RESET_CHANCE / sv("drive", 1.0):
+		return false   # (P13-10: a type that wants the rim resets less)
 	var best_d := INF
 	for k in [0, 1, 2]:
 		var sp: Vector2 = spaced_spot(hoop, spot_pos(hoop, k))
@@ -2807,6 +2964,55 @@ func _read_try_reset(hoop: Vector2, dist_ft: float) -> bool:
 	_read_reset_t = READ_RESET_TIME
 	_read_reset_cd = READ_RESET_CD
 	game.stat("read_resets_t%d" % team)
+	return true
+
+# P13-10 post_up (an "=" key: the chance): on a catch in the frontcourt inside POST_UP_FT (outside POST_SHOT_FT) with a
+# man within POST_UP_MAN_FT, rolled once per catch, he backs him down: at the rim at POST_BACKDOWN_SPEED, no sprint,
+# for up to POST_BACKDOWN_T (defense.gd pokes at him less: the ball is shielded). A second defender within
+# POST_DOUBLE_FT: one kick-out look (try_cpu_kickout(), his kick_chance). Then the close shot: a rim move inside
+# LAYUP_RANGE, else a jumper through the shot bar (_read_jumper()). True while it steers him (target set).
+func _read_post(delta: float, hoop: Vector2, dist_ft: float, open_ft: float) -> bool:
+	if _post_check:
+		_post_check = false
+		var pu: float = sv("post_up", 0.0)
+		if pu > 0.0 and post_t <= 0.0 and _cpu_catch_t <= POST_CATCH_T and dist_ft <= POST_UP_FT \
+				and dist_ft > POST_SHOT_FT and open_ft <= POST_UP_MAN_FT and game.shot_clock >= CPU_CLOCK_SHOOT \
+				and game.rng.randf() < pu:
+			post_t = POST_BACKDOWN_T
+			_post_kick_tried = false
+			game.stat("style_postups_t%d" % team)
+	if post_t <= 0.0:
+		return false
+	post_t -= delta
+	target = hoop + Vector2(game.inward(hoop) * 3.0 * game.FT, 0)
+	speed_mult = POST_BACKDOWN_SPEED
+	cpu_turbo_want = false
+	game.stat("style_post_frames_t%d" % team)
+	if not _post_kick_tried:
+		var near := 0
+		for o in game.teams[1 - team]:
+			if o.position.distance_to(position) < POST_DOUBLE_FT * game.FT:
+				near += 1
+		if near >= 2:
+			_post_kick_tried = true
+			if try_cpu_kickout():
+				post_t = 0.0
+				game.stat("style_post_kicks_t%d" % team)
+				return true
+	if dist_ft > POST_SHOT_FT and post_t > 0.0 and game.shot_clock >= CPU_CLOCK_SHOOT:
+		return true
+	post_t = 0.0
+	game.stat("style_post_shots_t%d" % team)
+	if dist_ft <= LAYUP_RANGE:
+		start_shot()
+	else:
+		var three: bool = game.is_three(position, hoop)
+		var need_pts: int = _read_need()
+		var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), Reads.points_of(three), need_pts)
+		var ok: bool = game.shot_clock < READ_VETO_CLOCK or Reads.clears_bar(my_v,
+				Reads.urgency(game.shot_clock, game.shot_clock_length()), sv("selectivity", 1.0),
+				Difficulty.value(team, "read_strength", 1.0))
+		_read_jumper(hoop, my_v, ok, need_pts, "")
 	return true
 
 # ---------------- P13-07 off-ball and transition reads ----------------
@@ -2836,7 +3042,7 @@ func _read_push(hoop: Vector2, delta: float) -> bool:
 	for m in game.teams[team]:
 		_read_mates.append(m.position)
 	var n: Vector2i = Reads.numbers(position, hoop, _read_mates, _read_opps)
-	_read_edge = n.x > n.y
+	_read_edge = float(n.x - n.y) > STYLE_PUSH_EDGE - STYLE_TEMPO_EDGE * (sv("tempo", 1.0) - 1.0)   # tempo 1: n.x > n.y
 	_read_cost(t0)
 	return _read_edge
 
@@ -2857,7 +3063,7 @@ func _read_try_pullout(hoop: Vector2, dist_ft: float, pushing: bool) -> void:
 	if _read_reset_t > 0.0 or cpu_drive_t > 0.0 or lane_open(hoop):
 		return
 	_read_pullout_gain = g
-	if game.rng.randf() >= READ_PULLOUT_CHANCE:
+	if game.rng.randf() >= READ_PULLOUT_CHANCE / sv("tempo", 1.0):   # (P13-10: a high tempo pulls out less)
 		return
 	_read_reset_to = spaced_spot(hoop, spot_pos(hoop, 0))
 	_read_reset_t = READ_PULLOUT_TIME
@@ -2932,6 +3138,8 @@ func _read_pick_spot(hoop: Vector2) -> void:
 	var FT: float = game.FT
 	var need_pts: int = _read_need()
 	var rate: float = Ratings.shot_mult(rating("shooting"))
+	var likes: Array = Styles.spots(style_id) if _style_on and not ai_legacy else []   # P13-10: his type's spots
+	var first: Array = _style_first_spots() if not likes.is_empty() else []
 	var best := -1
 	var best_s := -INF
 	for i in SPOTS.size():
@@ -2951,12 +3159,21 @@ func _read_pick_spot(hoop: Vector2) -> void:
 				room = minf(room, sp.distance_to(_read_mate_spot(hoop, m)) / FT)
 		var s: float = READ_SPOT_VALUE_W * v + READ_SPOT_SPACE_W * room / READ_SPOT_SPACE_FT \
 				- READ_SPOT_TRAVEL_W * sp.distance_to(position) / FT + game.rng.randf() * READ_SPOT_JITTER
+		if likes.has(i):
+			s += STYLE_SPOT_LIKE + (STYLE_SPOT_FIRST if first.has(i) else 0.0)
 		if s > best_s:
 			best_s = s
 			best = i
 	if best >= 0:
 		spot_index = best
 		game.stat("read_spots_t%d" % team)
+		if likes.has(best):
+			game.stat("style_spots_t%d" % team)   # P13-10: a pick on a spot his type likes
+
+# the SPOTS indexes of his type's first-listed spot group (Styles.spots() keeps the table's order)
+func _style_first_spots() -> Array:
+	var groups: Array = Styles.table(style_id).get("spots", [])
+	return [] if groups.is_empty() else (Styles.SPOT_GROUPS.get(str(groups[0]), []) as Array)
 
 # Transition (his team got the ball at most READ_LANE_T ago, the ball or he still in the backcourt): the teammate
 # nearer the hoop runs the wide lane to the corner on his side (away from the ball when he is in the middle), the
@@ -2970,10 +3187,16 @@ func _read_lanes(hoop: Vector2, holder) -> bool:
 	var FT: float = game.FT
 	var my_d: float = position.distance_to(hoop)
 	var trail := false
+	var by_type := false
 	for m in game.teams[team]:
 		if m != self and m != holder:
 			var od: float = m.position.distance_to(hoop)
 			trail = my_d > od or (my_d == od and index > m.index)
+			# P13-10: a POST (a post_up table) trails, the other runs the lane; two or none: by position as above
+			var mine_t: bool = _trails_by_type()
+			if mine_t != (not game.is_human(m) and m._trails_by_type()) and trail != mine_t:
+				trail = mine_t
+				by_type = true
 	var off_y: float = position.y - hoop.y
 	var side: float = signf(off_y)
 	if absf(off_y) < READ_LANE_MID_FT * FT:
@@ -2988,12 +3211,19 @@ func _read_lanes(hoop: Vector2, holder) -> bool:
 	spot_index = k
 	target = spaced_spot(hoop, spot_pos(hoop, k))
 	spot_timer = maxf(spot_timer, READ_LANE_HOLD)
-	_read_lane_turbo = position.distance_to(target) > (READ_TRAIL_SPRINT_FT if trail else READ_LANE_SPRINT_FT) * FT
+	_read_lane_turbo = position.distance_to(target) > (READ_TRAIL_SPRINT_FT if trail else READ_LANE_SPRINT_FT) * FT \
+			/ sv("tempo", 1.0)   # (P13-10: his tempo sprints the lanes longer)
 	var g: float = game.gain_time()
 	if _read_lane_gain != g:
 		_read_lane_gain = g
 		game.stat(("read_trails_t%d" if trail else "read_lanes_t%d") % team)
+		if by_type:
+			game.stat("style_trail_swaps_t%d" % team)   # P13-10: the type, not the position, gave him this role
 	return true
+
+# P13-10: he prefers to trail the break (his table backs men down: a POST, LOW AND SLOW); never on the legacy brain
+func _trails_by_type() -> bool:
+	return _style_on and not ai_legacy and Styles.value(style_id, "post_up", 0.0) > 0.0
 
 # The half court with a teammate on the ball: his drive (inside READ_DRIFT_DRIVE_FT, at the rim at READ_DRIFT_SPEED of
 # his speed) is read once (_read_try_drift()); with no drive, a back-door look (_read_try_backdoor()). True: a cut
@@ -3022,8 +3252,8 @@ func _read_try_drift(hoop: Vector2, holder) -> void:
 	var mid: float = READ_DRIFT_MID_FT * FT
 	if absf(hy) >= mid and absf(my) >= mid and signf(hy) != signf(my):
 		return   # the drive is on the other side
-	if game.rng.randf() >= READ_DRIFT_CHANCE:
-		return
+	if game.rng.randf() >= READ_DRIFT_CHANCE * sv("relocate", 1.0):
+		return   # (P13-10: his relocate)
 	_read_fill_opps()
 	var best := -1
 	var best_s := -INF
@@ -3062,9 +3292,11 @@ func _read_try_backdoor(hoop: Vector2, holder) -> bool:
 	if off < READ_BACKDOOR_OFF_FT * FT or man.position.distance_to(game.ball.position) >= off:
 		return false
 	_read_bd_cd = READ_BACKDOOR_LOOK_CD
-	var p: float = READ_BACKDOOR_CHANCE * Difficulty.value(team, "cut_chance", CPU_CUT_CHANCE) / CPU_CUT_CHANCE
+	var p: float = READ_BACKDOOR_CHANCE * Difficulty.value_for(self, "cut_chance", CPU_CUT_CHANCE) / CPU_CUT_CHANCE
 	if signature == SIG_LOB_MAGNET:
 		p *= LOB_MAGNET_CUT_CHANCE / CPU_CUT_CHANCE
+	else:
+		p = sv("cut_chance", p)   # P13-10: his type's cut_chance (the lob magnet's own number replaces it)
 	if game.rng.randf() >= minf(p, READ_BACKDOOR_MAX):
 		return false
 	_read_bd_cd = READ_BACKDOOR_CD
@@ -3176,9 +3408,11 @@ func try_cpu_cut(hoop: Vector2) -> bool:
 	var man = game.teams[1 - team][index]
 	if man.position.distance_to(position) < CPU_CUT_MAN_FT * game.FT:
 		return false
-	var cut_p: float = Difficulty.value(team, "cut_chance", CPU_CUT_CHANCE)
+	var cut_p: float = Difficulty.value_for(self, "cut_chance", CPU_CUT_CHANCE)
 	if signature == SIG_LOB_MAGNET:
 		cut_p *= LOB_MAGNET_CUT_CHANCE / CPU_CUT_CHANCE   # P11-17: the lob catcher cuts for it more often
+	else:
+		cut_p = sv("cut_chance", cut_p)   # P13-10: his type's (today's on the legacy brain)
 	if game.rng.randf() >= cut_p:
 		return false
 	alley_cut_t = CPU_CUT_TIME
@@ -3200,7 +3434,7 @@ func try_cpu_kickout() -> bool:
 		if o >= best_open and pass_lane_clear(mate):
 			best_open = o
 			best = mate
-	if best == null or game.rng.randf() >= Difficulty.value(team, "kick_chance", CPU_KICK_CHANCE):
+	if best == null or game.rng.randf() >= sv("kick_chance", Difficulty.value_for(self, "kick_chance", CPU_KICK_CHANCE)):
 		return false
 	game.stat("cpu_kickouts_t%d" % team)
 	best.kick_catch = not game.is_human(best)   # (the human catches it his own way)
@@ -3225,7 +3459,7 @@ func try_cpu_lob() -> bool:
 	for mate in game.teams[team]:
 		if mate == self or not ball.is_lob_target(mate, self):
 			continue
-		if game.rng.randf() < Difficulty.value(team, "lob_chance", CPU_LOB_CHANCE):
+		if game.rng.randf() < sv("lob_chance", Difficulty.value_for(self, "lob_chance", CPU_LOB_CHANCE)):
 			game.stat("cpu_lobs")
 			game.do_pass(self, mate)
 			return true

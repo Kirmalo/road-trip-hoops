@@ -117,6 +117,13 @@ const READ_POKE_SAFE_MULT := 0.5     # poke and reach chance x this when the oth
 const READ_POKE_CROSS_MULT := 1.5    # poke chance x this on a handler in a crossover with a teammate of mine behind me
 const READ_POKE_BEHIND_FT := 12.0    # ... within this of the handler and nearer the rim than him
 const Reads = preload("res://scripts/reads.gd")
+# ---- P13-10 types on defense (styles.gd tables through player.sv(): Styles.value() on a CPU defender on the read
+# brain; today's value for a legacy slot and the human). Keys: sag (GAP_FT), on_ball_gap (GAP_BALL_FT), help_side,
+# deny, closeout (READ_CLOSEOUT_START_FT / BRAKE_FT), poke_chance, help (the helper pick), jump_chance,
+# jumper_jump_chance, fake_bite; the man threat's long_lean is the man's three_chance (player.type_mult()) ----
+const STYLE_DENY_FT := 6.0           # deny: the lane point this far from his man toward the ball (at most half way) ...
+                                     # ... his target leans to it by his deny amount (0.15 / 0.3)
+const POST_SHIELD_POKE_MULT := 0.5   # poke chance x this on a handler backing his man down (player.post_t, post_up)
 
 var p        # the player this brain belongs to
 var game
@@ -161,9 +168,9 @@ func cpu_update(delta: float) -> void:
 	var guard_hoop: Vector2 = game.attack_hoop(man.team)
 	var ball = game.ball
 	var reads: bool = not p.ai_legacy   # P13-05: false (--ai-legacy, player.gd) = today's defense, exactly
-	var gap := GAP_FT * FT
+	var gap: float = p.sv("sag", GAP_FT) * FT   # P13-10: his type's off-ball gap and on-ball gap (today's when legacy)
 	if ball.holder == man:
-		gap = GAP_BALL_FT * FT
+		gap = p.sv("on_ball_gap", GAP_BALL_FT) * FT
 	elif reads and game.in_frontcourt(man.position, man.team):
 		gap *= lerpf(READ_GAP_LOOSE_MULT, READ_GAP_TIGHT_MULT, man_threat)   # gap by man threat (0.5: today's)
 	var to_hoop: Vector2 = guard_hoop - man.position
@@ -179,7 +186,10 @@ func cpu_update(delta: float) -> void:
 		var toward: float = -game.inward(guard_hoop)
 		p.target = Vector2(game.COURT_W / 2 + toward * WAIT_PAST_HALF_FT * FT, lerpf(man.position.y, game.COURT_H / 2, 0.3))
 	if ball.holder != man and ball.state != ball.DEAD:
-		p.target = p.target.lerp(ball.position, Difficulty.value(p.team, "help_side", HELP_SIDE))  # help side
+		p.target = p.target.lerp(ball.position, p.sv("help_side", Difficulty.value_for(p, "help_side", HELP_SIDE)))  # help side
+	if reads and ball.state == ball.HELD and ball.holder != null and ball.holder != man and ball.holder.team == man.team \
+			and game.in_frontcourt(man.position, man.team):
+		_deny(man, ball.position)   # P13-10: a denier leans into his man's passing lane
 	p.speed_mult = CPU_ON_BALL_SPEED if ball.holder == man else DEF_SPEED_MULT
 	# beaten by my man: sprint to recover
 	var beaten: float = (p.position.distance_to(guard_hoop) - man.position.distance_to(guard_hoop)) / FT
@@ -218,7 +228,7 @@ func _read_moves(delta: float, man, hoop: Vector2) -> void:
 		_closeout_latch = false
 		_closeout_t = 0.0
 	elif not _closeout_latch and (to_man or man.since_catch < READ_CLOSEOUT_CATCH_T) \
-			and p.position.distance_to(man.position) > READ_CLOSEOUT_START_FT * FT \
+			and p.position.distance_to(man.position) > READ_CLOSEOUT_START_FT * FT / p.sv("closeout", 1.0) \
 			and game.in_frontcourt(man.position, man.team):
 		_closeout_latch = true
 		_closeout_t = READ_CLOSEOUT_TIME
@@ -230,7 +240,7 @@ func _read_moves(delta: float, man, hoop: Vector2) -> void:
 		var spot: Vector2 = man.position + to_hoop.normalized() * minf(co_gap, to_hoop.length() * 0.5)
 		p.target = spot
 		var d: float = p.position.distance_to(spot)
-		if d > READ_CLOSEOUT_BRAKE_FT * FT:
+		if d > READ_CLOSEOUT_BRAKE_FT * FT / p.sv("closeout", 1.0):   # (P13-10: a hard closeout sprints closer)
 			p.cpu_turbo_want = true    # the sprint ...
 			p.speed_mult = 1.0
 		else:
@@ -259,6 +269,19 @@ func _read_moves(delta: float, man, hoop: Vector2) -> void:
 	p.target = spot2
 	p.speed_mult = 1.0
 	p.cpu_turbo_want = p.position.distance_to(spot2) > READ_ROLE_SPRINT_FT * FT
+
+# P13-10 deny: a defender whose type denies (an "=" amount) leans his spot toward his man's passing lane, the point
+# STYLE_DENY_FT from his man toward the ball (more pick-offs, more room to cut behind him); frames counted
+func _deny(man, ball_pos: Vector2) -> void:
+	var dn: float = p.sv("deny", 0.0)
+	if dn <= 0.0:
+		return
+	var to_ball: Vector2 = ball_pos - man.position
+	if to_ball.length() < 1.0:
+		return
+	var lane_pt: Vector2 = man.position + to_ball.normalized() * minf(STYLE_DENY_FT * game.FT, to_ball.length() * 0.5)
+	p.target = p.target.lerp(lane_pt, dn)
+	game.stat("style_deny_frames_t%d" % p.team)
 
 # The poke chance's read (x1.0 = today): fewer gambles as the last man back or with the other team at game point,
 # more on a handler in a crossover with a teammate of mine behind me. Counted when it moves.
@@ -309,7 +332,7 @@ static func team_plan(g, dteam: int, dt: float) -> void:
 	for i in mini(ds.size(), atk.size()):
 		var a = atk[i]
 		ds[i].def.man_threat = Reads.man_threat(a.position, hoop, g.is_three(a.position, hoop), int(a.rating("shooting")),
-				int(a.rating("finishing")))
+				int(a.rating("finishing")), a.type_mult("three_chance"))   # P13-10: his type's taste for 2s (long_lean)
 	var h = ball.holder if ball.state == ball.HELD else null
 	if h == null or h.team == dteam:
 		_help_reset(g, dteam)
@@ -365,7 +388,7 @@ static func team_plan(g, dteam: int, dt: float) -> void:
 		for i in ds.size():
 			if i == h.index:
 				continue
-			var dd2: float = ds[i].position.distance_to(spot)
+			var dd2: float = ds[i].position.distance_to(spot) / ds[i].sv("help", 1.0)   # P13-10: a willing helper is picked
 			if dd2 < best_d2:
 				best_d2 = dd2
 				hs = i
@@ -376,17 +399,21 @@ static func team_plan(g, dteam: int, dt: float) -> void:
 		if _plans(g, ds[hs]):
 			g.stat("read_helps_t%d" % dteam)
 	g.read_help_t[dteam] += dt
-	if g.read_help_t[dteam] > READ_HELP_TIME:
+	var react: float = Difficulty.value(dteam, "help_react", 0.0)   # P13-08: Easy / Normal help late (0 on Hard)
+	if g.read_help_t[dteam] > READ_HELP_TIME + react:
 		g.read_help_used[dteam] = true   # back to his man; no new help on this drive
 		g.read_help_slot[dteam] = -1
 		return
+	var waited: float = g.read_help_t[dteam] - dt
+	if waited + 0.001 < react:
+		return   # still reacting: no help yet
 	if _plans(g, ds[hs]):
 		ds[hs].def.plan_role = "help"
 	for i in ds.size():
 		if i != h.index and i != hs and _plans(g, ds[i]):
 			ds[i].def.plan_role = "split"
 			ds[i].def.plan_slot = hs
-			if g.read_help_t[dteam] <= dt:
+			if waited - react < dt - 0.001:
 				g.stat("read_splits_t%d" % dteam)   # once per help
 
 static func _help_reset(g, dteam: int) -> void:
@@ -474,9 +501,11 @@ func _update_pokes(delta: float, man, reads: bool = false) -> void:
 			game.stat("cpu_shield_reaches")   # reaches in at a shielded ball anyway (badly timed): may foul
 			_poke(h)
 		return
-	var poke_c: float = Difficulty.value(p.team, "poke_chance", CPU_POKE_CHANCE)
+	var poke_c: float = p.sv("poke_chance", Difficulty.value_for(p, "poke_chance", CPU_POKE_CHANCE))   # P13-10: his type's
 	if reads:
 		poke_c *= _poke_read_mult(h, false)   # P13-05 smarter pokes (the same roll, other odds)
+		if h.post_t > 0.0:
+			poke_c *= POST_SHIELD_POKE_MULT   # P13-10: a man backing him down shields the ball
 	if game.rng.randf() >= poke_c:
 		_poke_gap = CPU_POKE_RECHECK
 		return
@@ -535,13 +564,15 @@ func _update_block_jump(delta: float) -> void:
 	if phase == "shot" and s.shooting and game.is_human(s) and s.shot_charge < CPU_JUMP_CHARGE:
 		return   # a human's meter: wait for his rhythm (a short tap turns into a fake and is judged as one)
 	_jump_wait = -1.0
-	var chance: float = Difficulty.value(p.team, "jump_chance", CPU_JUMP_CHANCE)
+	var chance: float = p.sv("jump_chance", Difficulty.value(p.team, "jump_chance", CPU_JUMP_CHANCE))   # P13-10: his type's
 	if phase == "fake":
-		chance = Difficulty.value(p.team, "fake_bite", CPU_FAKE_BITE)
+		chance = p.sv("fake_bite", Difficulty.value(p.team, "fake_bite", CPU_FAKE_BITE))
 	elif phase == "shot":
 		chance = Difficulty.value(p.team, "jumper_jump_chance", CPU_JUMPER_JUMP_CHANCE)
 		if p.signature == p.SIG_SWAT:
 			chance *= p.SWAT_CPU_JUMP_CHANCE / CPU_JUMPER_JUMP_CHANCE   # P12-17: the swat man goes up at more jumpers
+		else:
+			chance = p.sv("jumper_jump_chance", chance)   # (the swat's own number replaces the type's)
 	chance *= 1.0 + CPU_JUMP_RATING_SPAN * p.rating_frac("block")
 	var base_chance: float = chance
 	if phase == "fake" and s.perk_key != "":
