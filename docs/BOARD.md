@@ -65,8 +65,13 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   seeded `--autoplay` byte for byte | P13-00
 - **P13-02** | TODO | Baseline numbers | qa | `docs/qa/phase13-baseline.md` | 200 `--autoplay` per level, the
   phase8-ramp cells, the Chapter 1-4 challenge rates, the era team cells, on the plan's head | P13-00
-- **P13-03** | TODO | The read layer | gameplay B | `scripts/reads.gd` (new) | pure functions and constants of
+- **P13-03** | REVIEW | The read layer | gameplay B | `scripts/reads.gd` (new) | pure functions and constants of
   plan 1.2-1.3; `Reads.self_test()`; `shot_probability()` checked side-effect free | P13-00
+  Note: `scripts/reads.gd` static, reads nothing from the game (callers pass positions, ratings, clocks); shot value
+  / need / urgency + `shot_bar()` (optional `read_strength`, 1.0 = full, P13-08 wires it) / `est_make()` (main.gd's
+  odds for a spot, mirror checked) / pass safety and value / `drive_lane()` with `rim_protector()` / `numbers()` /
+  `drive_threat()` / `man_threat()` / `wide_open()` (for P13-24). `self_test()` prints READTEST OK. `shot_probability()`
+  is side-effect free (no stat, log or rng), but reads the shooter's live position, `rim_kind` and marks.
 
 ### Wave 2
 - **P13-04** | TODO | Handler reads | gameplay A | `scripts/player.gd` (`handler_ai()`, `--ai-legacy` in
