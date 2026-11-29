@@ -24,6 +24,8 @@ extends CanvasLayer
 #   (chapter and count per row, list order); scroll_to_row(i) / scroll_to_last() are for test drivers and screenshots.
 #   P12-19: four eras, still from the data: the 4th row "UNLOCKED IN LEGENDS - THE NEW GENERATION" last, in
 #   frame_next and Chapter 4's ui_color (the owner's darker lime #466e14, so the gold LEGEND tag reads on it).
+# P13-06: every card has a style tag row under its role (styles.gd Styles.tag()): his type in its colour, a boss's
+#   playstyle name in gold, a legend's type in his chapter's colour (CARD_SIZE 314 -> 340 for the row).
 # Taps are ignored for ARM_T s when the screen opens and SIGN for PICK_ARM_T s after a pick (a double tap can't
 # confirm). Desktop: Escape = BACK (closes the confirm panel first; on the joining line it goes on); main.gd turns the
 # Android back gesture into an Escape press. auto_step() (test drivers): draft the first card if a slot is open (no
@@ -36,6 +38,7 @@ const Cities = preload("res://scripts/cities.gd")
 const Stars = preload("res://scripts/stars.gd")
 const Sheets = preload("res://scripts/sheets.gd")
 const StoryText = preload("res://scripts/story_text.gd")   # RECRUIT_LINES: what he says when he joins (if he has one)
+const Styles = preload("res://scripts/styles.gd")   # P13-06: the style tag (Styles.tag(), tag_color())
 
 const ARM_T := 0.4                       # s the taps are ignored after the screen opens (a tap from the last screen)
 const PICK_ARM_T := 0.25                 # s SIGN stays off after a pick
@@ -55,7 +58,7 @@ const LIST_POS := Vector2(16, 124)       # the scrolling list
 const LIST_SIZE := Vector2(1248, 470)
 const SCROLL_BAR_W := 36                 # wide enough to drag with a thumb
 const COLS := 6                          # cards per row (a city crew has 6 players)
-const CARD_SIZE := Vector2(192, 314)     # one card (the tap target, >= UI.MIN_BUTTON)
+const CARD_SIZE := Vector2(192, 340)     # one card (the tap target, >= UI.MIN_BUTTON; P13-06: 314 + the style row)
 const CARD_GAP := 10
 const CREW_HEAD_H := 44.0                # px: the crew's band and name over its cards
 const CREW_GAP := 18                     # px between crew sections
@@ -124,6 +127,17 @@ const LEGEND_TAG_FONT := 17
 const LEGEND_TAG_COLOR := Color(1.0, 0.82, 0.25)   # gold text and border on the row's colour
 const LEGEND_WHERE := "UNLOCKED IN LEGENDS"     # the LEGENDS header's line (then the chapter names)
 const ROLE_MIN_FONT := 10                # a long role ("high-flying shooting guard") shrinks down to this to fit
+# P13-06: the style tag (a type; a boss's playstyle in gold; a legend's type in his chapter's colour), its own row
+# under the role line, full card width
+const STYLE_TAG_H := 22.0                # px: the tag's height
+const STYLE_ROW_GAP := 6.0               # px between the role line and the tag
+const STYLE_STAT_GAP := 4.0              # px between the tag and the stats
+const STYLE_FONT := 16                   # its text, shrinking down to STYLE_MIN_FONT to fit the card
+const STYLE_MIN_FONT := 11
+const STYLE_TEXT_PAD := 8.0              # px of margin each side of the text (the tag is as wide as its text)
+const STYLE_BORDER_LIGHTEN := 0.4        # a type / legend tag's border: its fill, lightened this much
+const STYLE_BOSS_FILL := Color(0.12, 0.09, 0.03, 0.97)   # a playstyle tag: dark, with gold text and border
+const STYLE_TEXT_OUTLINE := 4            # the white text's outline on a coloured tag
 const ROLE_PAD := 5.0                    # P10-B5: the role line's side margin (inside the border, wider than CARD_PAD)
 
 var main                     # main.gd (set by Flow.build_screen)
@@ -748,6 +762,28 @@ static func draw_sprite(c: CanvasItem, card: Dictionary, pos: Vector2, sc: float
 		c.draw_circle(pos + Vector2(sz.x / 2.0, sz.y * 0.2), sz.x * 0.22, fallback)
 		c.draw_rect(Rect2(pos + Vector2(sz.x * 0.22, sz.y * 0.34), Vector2(sz.x * 0.56, sz.y * 0.6)), fallback)
 
+# P13-06: a player's style tag (Styles.tag(id), Styles.tag_color(id)), as wide as its text and centred in r: a playstyle
+# in gold on dark, a type or a legend's type as white text on its colour; the text shrinks down to STYLE_MIN_FONT
+static func draw_style_tag(ci: CanvasItem, r: Rect2, id: String) -> void:
+	var txt: String = Styles.tag(id)
+	var col: Color = Styles.tag_color(id)
+	var boss: bool = Styles.is_playstyle(txt)
+	var font: Font = ThemeDB.fallback_font
+	var n: int = STYLE_FONT
+	while n > STYLE_MIN_FONT and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x \
+			> r.size.x - 2.0 * STYLE_TEXT_PAD:
+		n -= 1
+	var tw: float = minf(r.size.x, font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x + 2.0 * STYLE_TEXT_PAD)
+	var tr := Rect2(r.position.x + (r.size.x - tw) / 2.0, r.position.y, tw, r.size.y)
+	var fill: Color = STYLE_BOSS_FILL if boss else col
+	var border: Color = col if boss else col.lightened(STYLE_BORDER_LIGHTEN)
+	ci.draw_style_box(UI.style_box(fill, border, 2), tr)
+	var at := Vector2(tr.position.x, tr.get_center().y + n * 0.36)
+	if not boss:
+		ci.draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, n, STYLE_TEXT_OUTLINE,
+				UI.OUTLINE_COLOR)
+	ci.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, n, col if boss else UI.TEXT_COLOR)
+
 # a small padlock centred at c (h = body height)
 static func padlock(ci: CanvasItem, c: Vector2, h: float, color: Color) -> void:
 	var w: float = h * 1.25
@@ -822,7 +858,10 @@ class Card extends Control:
 		var role_w: float = w - s.ROLE_PAD * 2.0
 		s.draw_text(self, Vector2(s.ROLE_PAD, y), role, s.fit_size(role, s.SMALL_FONT, role_w + 6.0), s.DIM_TEXT,
 				HORIZONTAL_ALIGNMENT_CENTER, role_w)
-		y += 8.0
+		# P13-06: his style tag, centred under the role
+		y += s.STYLE_ROW_GAP
+		s.draw_style_tag(self, Rect2(s.ROLE_PAD, y, role_w, s.STYLE_TAG_H), id)
+		y += s.STYLE_TAG_H + s.STYLE_STAT_GAP
 		# the 5 stats he joins with
 		var rt: Dictionary = p.get("ratings", {})
 		var bx: float = pad + s.STAT_LABEL_W

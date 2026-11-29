@@ -8,6 +8,8 @@ extends CanvasLayer
 #   Right: the picked plaque in detail. Unlocked: the plaque at 3x, name, full name, archetype, number, best tokens,
 #   the rating shape (five bars around his level), the signature move, the mentor perk and REPLAY STORY (his unlock
 #   scene in story.gd, back here on the same plaque). Locked: the silhouette, his challenge line and how to get it.
+#   P13-06: under the archetype a STYLE line: his type (styles.gd Styles.tag(), from his shape) on a tag in his
+#   chapter's colour.
 #   A locked row: its chapter, COMING LATER, the feel line and the gate.
 #   Header: BACK (top-left, to args.back), HALL OF LEGENDS, a hint line, the legends unlocked and the tokens.
 #   P12-18: once every era's finale is won (Legends.legends_complete()) the title and hint sit on the full Hall banner
@@ -45,6 +47,7 @@ const Sheets = preload("res://scripts/sheets.gd")
 const StoryText = preload("res://scripts/story_text.gd")
 const Trip = preload("res://scripts/trip.gd")       # P9-27: your players (the roster, its starters, the human)
 const Cities = preload("res://scripts/cities.gd")   # P9-27: the underdogs without a trip, a pupil's name
+const Styles = preload("res://scripts/styles.gd")   # P13-06: the STYLE line (Styles.tag(), tag_color())
 
 # ---------------------------------------------------------------------------------------------------- tuning
 const ARM_T := 0.4                       # s the taps are ignored after the screen opens
@@ -101,6 +104,19 @@ const PERK_GAP := 6.0                    # P10-B6: px at least between the signa
 const PERK_BLOCK_H := 52.0               # MENTOR PERK and its one line (22 + 30), kept above MENTOR_RECT
 const SIG_TEXT_MIN := 14                 # a long signature text shrinks down to this so the perk block fits
 const DETAIL_ARCH_MIN := 12              # P10-B5: a long archetype shrinks down to this to fit one line
+# P13-06: the right column's lines (y in the detail panel): name 10, full name, archetype, STYLE, number + era
+const DETAIL_FULL_Y := 56.0
+const DETAIL_ARCH_Y := 82.0
+const DETAIL_STYLE_Y := 108.0
+const DETAIL_NUM_Y := 134.0
+const DETAIL_LINE_H := 26.0
+const STYLE_LABEL := "STYLE"             # then his type (Styles.tag()) on a tag in his chapter's colour
+const STYLE_LABEL_W := 62.0              # px: "STYLE" before the tag
+const STYLE_TAG_H := 24.0
+const STYLE_TAG_FONT := 18               # shrinks (through _fit_font()) down to STYLE_TAG_MIN to fit
+const STYLE_TAG_MIN := 12
+const STYLE_TAG_PAD := 10.0              # px of margin each side of the tag's text
+const STYLE_BORDER_LIGHTEN := 0.4        # the tag's border: its fill lightened this much
 const MENTOR_RECT := Rect2(14, 434, 444, 20)    # P9-27: the strip for "TRAINS: ..."
 const REPLAY_RECT := Rect2(14, 456, 444, 110)   # REPLAY STORY and TRAIN share it (each >= UI.MIN_BUTTON)
 const REPLAY_FONT := 40
@@ -508,6 +524,27 @@ func _show_pick() -> void:
 	elif _pick != "":
 		_detail_locked(_pick)
 
+# P13-06: "STYLE" and his type (Styles.tag()) on a tag in his chapter's colour (Styles.tag_color()), under the archetype
+func _style_line(id: String, x: float, w: float) -> void:
+	_text(STYLE_LABEL, Rect2(x, DETAIL_STYLE_Y, STYLE_LABEL_W, DETAIL_LINE_H), DETAIL_HEAD_FONT, DIM_TEXT)
+	var col: Color = Styles.tag_color(id)
+	var tag: Label = UI.label(null, Styles.tag(id), STYLE_TAG_FONT, UI.TEXT_COLOR)
+	(tag.label_settings as LabelSettings).outline_size = 4
+	var sb: StyleBoxFlat = UI.style_box(col, col.lightened(STYLE_BORDER_LIGHTEN), 2)
+	sb.content_margin_left = STYLE_TAG_PAD
+	sb.content_margin_right = STYLE_TAG_PAD
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 0
+	tag.add_theme_stylebox_override("normal", sb)
+	tag.name = "StyleTag"
+	var max_w: float = w - STYLE_LABEL_W
+	_fit_font(tag, max_w - 2.0 * STYLE_TAG_PAD + 2.0 * 4.0, STYLE_TAG_MIN)
+	var ls: LabelSettings = tag.label_settings
+	var tw: float = ThemeDB.fallback_font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x
+	_detail.add_child(tag)
+	tag.position = Vector2(x + STYLE_LABEL_W, DETAIL_STYLE_Y)
+	tag.size = Vector2(minf(max_w, tw + 2.0 * STYLE_TAG_PAD), STYLE_TAG_H)
+
 # a text label in the detail panel (wraps when h > one line)
 func _text(text: String, rect: Rect2, fs: int, col: Color, wrap := false,
 		align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -532,14 +569,16 @@ func _detail_open(id: String) -> void:
 	var w: float = DETAIL_RECT.size.x - x - DETAIL_PAD
 	var nm: Label = _text(str(p.get("name", id)), Rect2(x, 10, w, 44), DETAIL_NAME_FONT, GOLD)
 	_fit_font(nm, w)
-	var full: Label = _text(str(p.get("full", "")), Rect2(x, 60, w, 30), DETAIL_FULL_FONT, UI.TEXT_COLOR)
-	_fit_font(full, w, DETAIL_FULL_MIN)
-	var arch: Label = _text(str(p.get("archetype", "")).to_upper(), Rect2(x, 108, w, 26), DETAIL_TEXT_FONT - 2,
+	var full: Label = _text(str(p.get("full", "")), Rect2(x, DETAIL_FULL_Y, w, DETAIL_LINE_H), DETAIL_FULL_FONT,
 			UI.TEXT_COLOR)
+	_fit_font(full, w, DETAIL_FULL_MIN)
+	var arch: Label = _text(str(p.get("archetype", "")).to_upper(), Rect2(x, DETAIL_ARCH_Y, w, DETAIL_LINE_H),
+			DETAIL_TEXT_FONT - 2, UI.TEXT_COLOR)
 	_fit_font(arch, w, DETAIL_ARCH_MIN)
+	_style_line(id, x, w)
 	var num: int = int(p.get("number", 0))
-	_text(("#%d  " % num if num > 0 else "") + str(ch.get("name", "")), Rect2(x, 134, w, 24), DETAIL_HEAD_FONT,
-			DIM_TEXT)
+	_text(("#%d  " % num if num > 0 else "") + str(ch.get("name", "")), Rect2(x, DETAIL_NUM_Y, w, 24),
+			DETAIL_HEAD_FONT, DIM_TEXT)
 	_text("BEST", Rect2(x, 158, 70, 24), DETAIL_HEAD_FONT, DIM_TEXT)   # the pips are drawn by DetailArt
 	var full_w: float = DETAIL_RECT.size.x - 2.0 * DETAIL_PAD
 	var sig: Dictionary = p.get("signature", {})

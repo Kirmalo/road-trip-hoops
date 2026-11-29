@@ -10,6 +10,8 @@ extends CanvasLayer
 #   Then he says his joining line (story_text.gd RECRUIT_LINES, owner Q4) in a box with his portrait, over the
 #   "JOINS THE CORNFIELD KINGS!" title; a tap anywhere (after JOIN_ARM_T) goes on to the map. A player without a line
 #   gets the old banner for JOIN_SHOW s.
+# P13-06: each card shows his style tag under the portrait (styles.gd Styles.tag()): his type in its colour, a boss's
+# playstyle name in gold.
 # Touch only (Escape does nothing here on purpose). auto_step() (trip test) signs the first candidate, then taps
 # through his line.
 
@@ -19,6 +21,7 @@ const Trip = preload("res://scripts/trip.gd")
 const Cities = preload("res://scripts/cities.gd")
 const Sheets = preload("res://scripts/sheets.gd")   # cards: v2 card / v2 sheet / v1 sheet (P6-06)
 const StoryText = preload("res://scripts/story_text.gd")   # RECRUIT_LINES: what he says when he joins
+const Styles = preload("res://scripts/styles.gd")   # P13-06: the style tag (Styles.tag(), tag_color())
 
 const ARM_T := 0.5                       # s the screen ignores taps after it opens (a tap from the last screen)
 const PICK_ARM_T := 0.25                 # s SIGN stays off after a pick (a double tap on a card can't confirm)
@@ -65,6 +68,15 @@ const STAT_BAR := Color(0.45, 0.65, 1.0)
 const STAT_SPEC := Color(1.0, 0.82, 0.25)   # a specialty stat (and every stat of a boss) in gold
 const DIM_TEXT := Color(0.7, 0.72, 0.78)
 const ARROW_COLOR := Color(1.0, 0.82, 0.25)
+# P13-06: the style tag (a type, or a boss's playstyle name in gold) under his portrait, left of NOW / WITH YOU
+const STYLE_TAG_Y := 2.0                 # px under the art row
+const STYLE_TAG_H := 22.0
+const STYLE_FONT := 16                   # its text, shrinking down to STYLE_MIN_FONT to fit the portrait's width
+const STYLE_MIN_FONT := 11
+const STYLE_TEXT_PAD := 6.0              # px of margin each side of the text
+const STYLE_BORDER_LIGHTEN := 0.4        # a type tag's border: its fill, lightened this much
+const STYLE_BOSS_FILL := Color(0.12, 0.09, 0.03, 0.97)   # a playstyle tag: dark, with gold text and border
+const STYLE_TEXT_OUTLINE := 4            # the white text's outline on a coloured tag
 const TIER_TEXT := {"good": "GOOD", "boss": "BOSS"}
 const STAT_NAMES := [["speed", "SPD"], ["shooting", "SHT"], ["finishing", "FIN"], ["defense", "DEF"],
 		["stamina", "STA"]]
@@ -428,6 +440,10 @@ class CardArt extends Control:
 		draw_line(Vector2(mid - 9.0, ay), Vector2(mid + 7.0, ay), ARROW_COLOR, 4.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(mid + 12.0, ay), Vector2(mid + 3.0, ay - 9.0),
 				Vector2(mid + 3.0, ay + 9.0)]), ARROW_COLOR)
+		# P13-06: his style tag under the portrait (no portrait: top-left of the art row)
+		var tag_w: float = PORTRAIT_BOX.x * PORTRAIT_SCALE
+		var tag_y: float = top + ART_H + STYLE_TAG_Y if _portrait != null else top
+		_style_tag(font, Rect2(pad + 4.0, tag_y, tag_w, STYLE_TAG_H))
 		_text(font, "NOW", Vector2(a.x, top + ART_H + 4.0), spr.x, SMALL_FONT - 4, DIM_TEXT)
 		_text(font, "WITH YOU", Vector2(b.x - 20.0, top + ART_H + 4.0), spr.x + 40.0, SMALL_FONT - 4, UI.LIT_COLOR)
 		# name, role, tier and specialty
@@ -461,6 +477,24 @@ class CardArt extends Control:
 		if picked:
 			_text(font, "PICKED", Vector2(w - pad - 120.0, pad + BAND_H + 6.0), 112.0, SMALL_FONT, UI.LIT_COLOR,
 					HORIZONTAL_ALIGNMENT_RIGHT)
+
+	# P13-06: Styles.tag(id) in r: a playstyle in gold on dark, a type as white text on its colour
+	func _style_tag(font: Font, r: Rect2) -> void:
+		var id: String = str(p.get("id", ""))
+		var txt: String = Styles.tag(id)
+		var col: Color = Styles.tag_color(id)
+		var boss: bool = Styles.is_playstyle(txt)
+		var n: int = STYLE_FONT
+		while n > STYLE_MIN_FONT and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x \
+				> r.size.x - 2.0 * STYLE_TEXT_PAD:
+			n -= 1
+		draw_style_box(UI.style_box(STYLE_BOSS_FILL if boss else col,
+				col if boss else col.lightened(STYLE_BORDER_LIGHTEN), 2), r)
+		var at := Vector2(r.position.x, r.get_center().y + n * 0.36)
+		if not boss:
+			draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, n, STYLE_TEXT_OUTLINE,
+					UI.OUTLINE_COLOR)
+		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, n, col if boss else UI.TEXT_COLOR)
 
 	func _spec_text() -> String:
 		if _tier == "boss":

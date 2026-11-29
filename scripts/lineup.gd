@@ -28,6 +28,9 @@ extends CanvasLayer
 # and each one's tag takes his chapter's ui_color from the data (the Present's teal).
 # P12-19: four eras the same way: a New Generation legend's tag is Chapter 4's darker lime (#466e14); one legend of
 # any of the four starts.
+# P13-06: every card carries a style tag (styles.gd Styles.tag()): his type (SLASHER, SHOOTER, ...) in its colour, a
+# boss's playstyle name (COMMISSIONER, ...) in gold right under his BOSS tag, a legend's type in his chapter's colour
+# under the LEGEND tag; DRAFTED goes under it. The opponents on the side panel show theirs after "rating n".
 # Drag the list (or its wide scroll bar) to scroll; a drag never counts as a tap. Taps are ignored for ARM_T s when the
 # screen opens and once PLAY is on its way, so nothing leaks into the next screen or the game.
 # Desktop testing: Enter = PLAY, Escape = BACK. Trip test: auto_step() keeps the lineup and taps PLAY;
@@ -40,6 +43,7 @@ const Trip = preload("res://scripts/trip.gd")
 const Cities = preload("res://scripts/cities.gd")
 const Sheets = preload("res://scripts/sheets.gd")   # cards: v2 card / v2 sheet / v1 sheet (P6-06)
 const Stars = preload("res://scripts/stars.gd")     # P8-18: the star count of the next roster slot
+const Styles = preload("res://scripts/styles.gd")   # P13-06: the style tag (Styles.tag(), tag_color())
 
 const ARM_T := 0.4                       # s the screen ignores taps after it opens (a tap from the last screen)
 const FRAME_SIZE := Vector2(1280, 720)   # the layout box, centred on wider / taller screens
@@ -108,6 +112,18 @@ const LEGEND_TAG := Rect2(8, 6, 88, 24)   # P9-22: px in a card: the LEGEND tag,
 const LEGEND_TAG_FILL := Color(0.77, 0.35, 0.16, 0.97)   # when his chapter has no ui_color (the Grandfathers' rust)
 const LEGEND_TAG_COLOR := Color(1.0, 0.82, 0.25)
 const LEGEND_TAG_TEXT := "LEGEND"
+# P13-06: the style tag (a type; a boss's playstyle in gold; a legend's type in his chapter's colour), top-left in a
+# card under the BOSS / LEGEND tag and over the DRAFTED tag; on the side panel right of "rating n"
+const STYLE_TAG := Rect2(6, 6, 94, 22)    # px in a card: the tag's first place (moves down under BOSS / LEGEND);
+                                           # it ends 8 px before the name column
+const STYLE_FONT := 15                     # its text, shrinking down to STYLE_MIN_FONT to fit (HIGH ALTITUDE)
+const STYLE_MIN_FONT := 11
+const STYLE_TEXT_PAD := 3.0                # px of margin each side of the text inside a tag
+const STYLE_BORDER_LIGHTEN := 0.4          # a type / legend tag's border: its fill, lightened this much
+const STYLE_BOSS_FILL := Color(0.12, 0.09, 0.03, 0.97)   # a playstyle tag: dark, with gold text and border
+const STYLE_TEXT_OUTLINE := 4              # the white text's outline on a coloured tag
+const OPP_STYLE_X := 104.0                 # px right of the "rating n" start: the opponent's style tag
+const OPP_STYLE_SIZE := Vector2(140, 22)
 const NOTE_MIN_FONT := 16                  # the repair note shrinks down to this to fit its one line
 const POINTS_CARD_FILL := Color(0.26, 0.21, 0.07, 0.97)
 const SLOT_FILL := Color(0.08, 0.14, 0.26, 0.95)       # an OPEN SLOT card
@@ -388,6 +404,26 @@ static func legend_color(id: String) -> Color:
 	var ch: String = Trip.LegendsData.chapter_of(id)
 	var c = (Trip.LegendsData.chapter(ch).get("crew", {}) as Dictionary).get("ui_color", null)
 	return Color(Trip.chapter_color(ch), LEGEND_TAG_FILL.a) if c is Color else LEGEND_TAG_FILL
+
+# P13-06: a player's style tag (Styles.tag(id), Styles.tag_color(id)) in r: a playstyle in gold on dark, a type or a
+# legend's type as white text on its colour; the text shrinks from fs down to STYLE_MIN_FONT to fit
+static func draw_style_tag(ci: CanvasItem, r: Rect2, id: String, fs: int) -> void:
+	var txt: String = Styles.tag(id)
+	var col: Color = Styles.tag_color(id)
+	var boss: bool = Styles.is_playstyle(txt)
+	var fill: Color = STYLE_BOSS_FILL if boss else col
+	var border: Color = col if boss else col.lightened(STYLE_BORDER_LIGHTEN)
+	ci.draw_style_box(UI.style_box(fill, border, 2), r)
+	var font: Font = ThemeDB.fallback_font
+	var n: int = fs
+	while n > STYLE_MIN_FONT and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x \
+			> r.size.x - 2.0 * STYLE_TEXT_PAD:
+		n -= 1
+	var at := Vector2(r.position.x, r.get_center().y + n * 0.36)
+	if not boss:
+		ci.draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, n, STYLE_TEXT_OUTLINE,
+				UI.OUTLINE_COLOR)
+	ci.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, n, col if boss else UI.TEXT_COLOR)
 
 # a tap on a roster card (also the trip test's tap)
 func tap_player(id: String) -> void:
@@ -734,12 +770,16 @@ class Card extends Control:
 			var lt: Rect2 = s.LEGEND_TAG
 			draw_style_box(s.UI.style_box(s.legend_color(id), s.LEGEND_TAG_COLOR, 2), lt)
 			_centered(lt, s.LEGEND_TAG_TEXT, s.DRAFTED_FONT + 1, s.LEGEND_TAG_COLOR, false)
+		# P13-06: the style tag under the BOSS / LEGEND tag (a playstyle next to BOSS), then DRAFTED under it
+		var st: Rect2 = s.STYLE_TAG
+		if boss:
+			st.position.y += s.BOSS_TAG.size.y + s.TAG_GAP
+		elif legend:
+			st.position.y += s.LEGEND_TAG.size.y + s.TAG_GAP
+		s.draw_style_tag(self, st, id, s.STYLE_FONT)
 		if s._drafted.has(id):
 			var tr: Rect2 = s.DRAFTED_TAG
-			if boss:
-				tr.position.y += s.BOSS_TAG.size.y + s.TAG_GAP
-			elif legend:
-				tr.position.y += s.LEGEND_TAG.size.y + s.TAG_GAP
+			tr.position.y = st.end.y + s.TAG_GAP
 			draw_style_box(s.UI.style_box(s.SLOT_FILL, s.DRAFTED_COLOR, 2), tr)
 			_centered(tr, "DRAFTED", s.DRAFTED_FONT, s.DRAFTED_COLOR, false)
 		if s.has_badge(id):
@@ -865,4 +905,9 @@ class Side extends Control:
 			for e in s.STAT_NAMES:
 				tot += int(rt.get(e[0], 0))
 			s.draw_text(self, Vector2(x, y + 98.0), "rating %d" % int(round(tot / 5.0)), s.SMALL_FONT, s.DIM_TEXT)
+			var pid: String = str(p.get("id", ""))
+			if pid != "":   # P13-06: his style tag after his rating
+				var sw: float = minf(s.OPP_STYLE_SIZE.x, size.x - x - s.OPP_STYLE_X - 12.0)
+				s.draw_style_tag(self, Rect2(Vector2(x + s.OPP_STYLE_X, y + 80.0), Vector2(sw, s.OPP_STYLE_SIZE.y)),
+						pid, s.STYLE_FONT + 1)
 			y += s.OPP_ROW

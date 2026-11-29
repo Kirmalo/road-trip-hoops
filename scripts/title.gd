@@ -17,8 +17,9 @@ extends CanvasLayer
 #   settings  MUSIC on/off and the MUSIC volume (P7-04), SOUND volume, the default LEVEL (Quick Game and new trips),
 #             FULL SCREEN on/off (P6-T2) and LEFT-HANDED on/off (P7-04: Difficulty.set_left_handed, from the next game)
 #   crew      the version, your crew (from the trip save if there is one: each player's unspent stat points, a
-#             DRAFTED tag, the crew points; P8-13), the art and music credits (every CC-BY item
-#             with title, author, license, source and changes) and the Godot license notice, in a scrolling list;
+#             DRAFTED tag, the crew points; P8-13; P13-06: his style tag after the role), the art and music
+#             credits (every CC-BY item with title, author, license, source and changes) and the Godot license
+#             notice, in a scrolling list;
 #             a HALL OF LEGENDS button top-right (Flow screen "hall", args {"back": "crew"}) once one legend is
 #             unlocked (Legends.unlocked_ids(), else the Legends save's list; P9-15)
 # The Road Trip sub-panels swap in place (no reload); every other move is Flow.go(). Each panel ignores taps for
@@ -41,6 +42,7 @@ const MenuScript = preload("res://scripts/menu.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const Cities = preload("res://scripts/cities.gd")
 const Stars = preload("res://scripts/stars.gd")     # total(), MAX, legend_open() (P8-02)
+const Styles = preload("res://scripts/styles.gd")   # P13-06: the crew list's style tag (Styles.tag(), tag_color())
 
 const TRIP_PATH := "res://scripts/trip.gd"     # P5-05: new_trip(level), continue_trip(), set_level(level) optional
 const SAVE_PATH := "res://scripts/save.gd"     # P5-05: exists()
@@ -99,18 +101,27 @@ const VERSION_MARGIN := 14                     # px from the bottom-right corner
 const LICENSE_FONT := 18                       # the Godot license text in CREW & CREDITS
 const CREDITS_FILE := "res://CREDITS.md"       # --titletest checks every CC-BY row in it is shown here
 const STUB_COLOR := Color(0.65, 0.65, 0.7)
-const SCROLL_SIZE := Vector2(1180, 560)        # the crew & credits list
+const SCROLL_SIZE := Vector2(1240, 560)        # the crew & credits list (P13-06: 1180 -> 1240 for the STYLE column)
 const SCROLL_BAR_W := 36                       # wide enough to drag with a thumb
 const SECTION_FONT := 40
 const ENTRY_FONT := 28
 const DETAIL_FONT := 22
-const STAT_W := 120                            # px per rating column in the crew list
+const STAT_W := 112                            # px per rating column in the crew list (P13-06: was 120)
 const NAME_W := 340                            # px: the crew list's name column
 const ROLE_W := 175                            # px: the crew list's role column
-const ROLE_MIN_FONT := 15                      # the smallest a long role shrinks to (P8-B4)
+const ROLE_MIN_FONT := 12                      # the smallest a long role shrinks to (P8-B4; P13-06: was 15)
+# P13-06: the crew list's style column after the role: his type (styles.gd Styles.tag()) on a tag in its colour, a
+# boss's playstyle in gold, a legend's type in his chapter's colour; the text shrinks like the role does
+const STYLE_W := 128                           # px: the column (the tag centred in it, as wide as its text)
+const STYLE_GAP := 10                          # px the widest tag keeps clear of the columns either side
+const STYLE_FONT := 17
+const STYLE_MIN_FONT := 12
+const STYLE_PAD := 6                           # px of margin each side of the tag's text
+const STYLE_BORDER_LIGHTEN := 0.4              # a type / legend tag's border: its fill, lightened this much
+const STYLE_BOSS_FILL := Color(0.12, 0.09, 0.03, 0.97)   # a playstyle tag: dark, with gold text and border
 const TAG_W := 110                             # px: the crew list's last column (his points, DRAFTED)
 const TAG_FONT := 20
-const NAME_MIN_FONT := 20                      # a long nicknamed name shrinks down to this to fit NAME_W
+const NAME_MIN_FONT := 16                      # a long nicknamed name shrinks to this to fit NAME_W (P13-06: was 20)
 const PTS_COLOR := Color(1.0, 0.82, 0.25)      # gold: points to spend
 const DRAFT_COLOR := Color(0.55, 0.85, 1.0)    # the DRAFTED tag
 const STAT_NAMES := [["speed", "SPD"], ["shooting", "SHT"], ["finishing", "FIN"], ["defense", "DEF"],
@@ -800,10 +811,13 @@ func _crew_section(list: Control) -> void:
 		var name_text: String = who + ("  *" if starters.has(id) else "")
 		var nl := _left(row, name_text, _fit_font(name_text, NAME_W, ENTRY_FONT, NAME_MIN_FONT))
 		nl.custom_minimum_size = Vector2(NAME_W, 0)
+		nl.clip_text = true   # P13-06: the columns stay in line (the font shrinks first)
 		var role_text: String = str(p.get("role", ""))
 		# P8-B4: a long role ("fast-break guard") shrinks to keep a gap before SPD
 		var role := _left(row, role_text, _fit_font(role_text, ROLE_W - 12, DETAIL_FONT, ROLE_MIN_FONT), STUB_COLOR)
 		role.custom_minimum_size = Vector2(ROLE_W, 0)
+		role.clip_text = true
+		row.add_child(_style_tag(id))
 		for s in STAT_NAMES:
 			var sl := _left(row, "%s %d" % [s[1], int(ratings.get(s[0], 50))], DETAIL_FONT)
 			sl.custom_minimum_size = Vector2(STAT_W - 30, 0)
@@ -822,6 +836,31 @@ func _crew_section(list: Control) -> void:
 			_left(tags, "DRAFTED", TAG_FONT, DRAFT_COLOR)
 	_left(list, "* = starter    PTS = his own stat points to spend    DRAFTED = signed into a star slot", DETAIL_FONT,
 			STUB_COLOR)
+	_left(list, "The tag says how he plays (a boss: his own playstyle, in gold).", DETAIL_FONT, STUB_COLOR)
+
+# P13-06: a player's style tag for the crew list (Styles.tag(id) on Styles.tag_color(id); a playstyle in gold on dark)
+# (a tag as wide as its text, centred in a STYLE_W cell)
+static func _style_tag(id: String) -> Control:
+	var txt: String = Styles.tag(id)
+	var col: Color = Styles.tag_color(id)
+	var boss: bool = Styles.is_playstyle(txt)
+	var l := UI.label(null, txt, _fit_font(txt, STYLE_W - STYLE_GAP - 2 * STYLE_PAD, STYLE_FONT, STYLE_MIN_FONT),
+			col if boss else UI.TEXT_COLOR)
+	var ls: LabelSettings = l.label_settings
+	ls.outline_size = 0 if boss else 4
+	var sb: StyleBoxFlat = UI.style_box(STYLE_BOSS_FILL if boss else col,
+			col if boss else col.lightened(STYLE_BORDER_LIGHTEN), 2)
+	sb.content_margin_left = STYLE_PAD
+	sb.content_margin_right = STYLE_PAD
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	l.add_theme_stylebox_override("normal", sb)
+	l.name = "StyleTag"
+	var cell := CenterContainer.new()
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.custom_minimum_size = Vector2(STYLE_W, 0)
+	cell.add_child(l)
+	return cell
 
 # the biggest font size from `size` down to `min_size` at which `text` fits `width` px (long nicknamed names)
 static func _fit_font(text: String, width: int, size: int, min_size: int) -> int:
