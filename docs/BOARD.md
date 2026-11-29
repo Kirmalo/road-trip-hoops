@@ -89,9 +89,17 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `me.ai_legacy`). Seeded `--autoplay`, `--humantest` and a challenge with `--ai-legacy both` byte for byte with
   2ad0a3d. 20 games reads on: 54 shots, 55%, 9:04, OREB 29%, 0.6 interceptions, 0 shot-clock violations, passes
   62 (legacy 95), vetoes 12, read passes 51, resets 20 per game.
-- **P13-05** | TODO | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
+- **P13-05** | REVIEW | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
   `--ai-cost`) | help and split, closeouts, gap by threat, transition sprint back, smarter pokes; no switches;
   legacy exact | P13-01, P13-03
+  Note: main.gd runs `DefenseScript.team_plan()` every `READ_TICK` 0.2 s before the players move (man threats; roles
+  help / split / stop the ball; the human counts where he stands, never steered); defense.gd `cpu_update()` reads it
+  (closeout sprint + chop, gap by threat, backcourt sprint back for `READ_TRANSITION_T`, poke odds on the same roll).
+  Legacy = player.gd `ai_legacy` (P13-04's one parser). Seeded `--ai-legacy both` byte for byte (2 seeds). 24 games
+  with P13-04 + P13-05: shots 53.4, FG 53.7%, 8.9 min, loser 14.6, fouls 2.8, OREB 29% (legacy 24 games: 63.2,
+  52.4%, 10.1, 17.0, 1.6, 24%), intercepts 0.8, helps 17.8 / closeouts 16.7 a game; `--ai-cost` about 14 us/frame.
+  Counters `read_helps_t`, `read_closeouts_t`, `read_splits_t`, `read_stops_t`, `read_sprint_backs_t`,
+  `read_poke_safe_t`, `read_poke_cross_t`; a `READS` line.
 - **P13-06** | TODO | Card tags | gameplay C | `scripts/lineup.gd`, `scripts/draft.gd`, `scripts/recruit.gd`,
   `scripts/title.gd` (CREW list), `scripts/hall.gd` | tags as plan part 5; fits 1280 x 720 and 2400 x 1080;
   `--titletest`, `--backtest`, `--trip-test --screens` pass | P13-01

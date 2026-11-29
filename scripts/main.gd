@@ -66,6 +66,13 @@ const PERK_FLAG := "--perk"
 # the shot clock restarts in on_ball_held()). 1.0 (every other twist) = today. The CPU's shoot decision reads the same
 # odds, so it takes the early shot more often.
 const BREAK_WINDOW := 5.0            # seconds after his team got the ball
+# P13-05 the read layer's team plan (docs/ai-plan.md 1.2 item 7, 1.4): every READ_TICK s of sim time, before the
+# players move, each defending team's plan (defense.gd team_plan(): man threats, help, split, stop the ball).
+# --ai-legacy (player.gd, P13-04) puts those players on today's brain (ai_legacy_for()); --ai-cost prints the
+# read layer's cost per frame every AI_COST_EVERY s of play and at the end.
+const READ_TICK := 0.2
+const AI_COST_FLAG := "--ai-cost"
+const AI_COST_EVERY := 30.0          # seconds of play between AI COST lines
 
 const FT := 12.0                     # pixels per foot
 const COURT_W := 94.0 * FT
@@ -333,6 +340,24 @@ var _putback_t := -100.0
 var _putback_serial := -1           # shot_serial of a putback in the air
 var _gain_team := -1                # P12-12: the team that last got the ball (shot clock restarted) ...
 var _gain_t := -100.0               # ... and rules.play_time then (break_mult's window)
+# P13-05 read layer state (team plan; see defense.gd team_plan())
+var ai_cost := false                # --ai-cost: time the read layer
+var _ai_cost_us := 0                # read layer time since the last AI COST line (us) ...
+var _ai_cost_plan_us := 0           # ... of it the team plan ...
+var _ai_cost_frames := 0            # ... over this many frames
+var _ai_cost_max := 0               # the costliest frame (us)
+var _ai_cost_frame_us := 0          # this frame's so far
+var _ai_cost_all_us := 0            # the whole game (for the last line)
+var _ai_cost_all_frames := 0
+var _ai_cost_next := AI_COST_EVERY
+var _read_tick_t := 0.0             # seconds until the next team plan
+var read_help_slot := [-1, -1]      # per defending team: the helper's slot on the current drive (-1: none) ...
+var read_help_t := [0.0, 0.0]       # ... how long he has helped ...
+var read_help_used := [false, false]   # ... his help is over (back to his man) until the threat ends ...
+var read_help_h := [-1, -1]         # ... and the handler's slot it is about
+var read_stop_gain := [-100.0, -100.0]   # gain_time() of the last counted "stop the ball" per defending team
+var read_pos := [[Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]]   # reused
+var read_blk := [[50, 50, 50], [50, 50, 50]]   # reused: block ratings
 var _break_serial := -1             # shot_serial of the last field goal released inside the window (FAST BREAK stats)
 var key_a_down := false
 var stats := {}
@@ -493,6 +518,7 @@ func _ready() -> void:
 	autoplay = OS.get_cmdline_user_args().has("--autoplay") or _city_autoplay() or anim_test
 	humantest = OS.get_cmdline_user_args().has("--humantest") or howto_shots
 	force_fouls = OS.get_cmdline_user_args().has("--force-fouls")
+	ai_cost = OS.get_cmdline_user_args().has(AI_COST_FLAG)
 	menushot = OS.get_cmdline_user_args().has("--menushot")
 	Flow.attach_test(self)   # --trip-test: the driver (trip_test.gd, P5-15) watches this game too
 	MenuScript.prepare_level()   # before the players: first launch = Normal, then the saved level, then --difficulty
@@ -1346,6 +1372,80 @@ func in_break_window(p) -> bool:
 func gain_time() -> float:
 	return _gain_t
 
+# P13-05: the team that last got the ball (-1 before the first)
+func gain_team() -> int:
+	return _gain_team
+
+# P13-05: this player slot plays today's brain (no reads): player.gd's ai_legacy (P13-04 parses --ai-legacy once
+# for both brains, Player.legacy_for())
+func ai_legacy_for(team: int, slot: int) -> bool:
+	if team < 0 or team > 1 or slot < 0 or slot >= teams[team].size():
+		return false
+	return bool(teams[team][slot].ai_legacy)
+
+# P13-05: some slot of this team reads (else its team plan never runs)
+func team_reads(team: int) -> bool:
+	for q in teams[team]:
+		if not q.ai_legacy:
+			return true
+	return false
+
+# P13-05 --ai-cost: defense.gd adds its read time (us) here
+func ai_cost_add(us: int) -> void:
+	_ai_cost_frame_us += us
+
+# P13-05: the team plan every READ_TICK (before the players move; team 0 then team 1; nothing rolls)
+func _read_plan_tick(delta: float) -> void:
+	_read_tick_t -= delta
+	if _read_tick_t > 0.0:
+		return
+	_read_tick_t += READ_TICK
+	var t0: int = Time.get_ticks_usec() if ai_cost else 0
+	for t in 2:
+		if team_reads(t):
+			DefenseScript.team_plan(self, t, READ_TICK)
+	if ai_cost:
+		var us: int = Time.get_ticks_usec() - t0
+		_ai_cost_frame_us += us
+		_ai_cost_plan_us += us
+
+# P13-05 --ai-cost: close this frame's count; an AI COST line every AI_COST_EVERY s of play (or the last one)
+func _ai_cost_frame(last: bool) -> void:
+	if not last:
+		_ai_cost_us += _ai_cost_frame_us
+		_ai_cost_all_us += _ai_cost_frame_us
+		_ai_cost_max = maxi(_ai_cost_max, _ai_cost_frame_us)
+		_ai_cost_frames += 1
+		_ai_cost_all_frames += 1
+		_ai_cost_frame_us = 0
+		if rules.play_time < _ai_cost_next:
+			return
+		_ai_cost_next += AI_COST_EVERY
+	if last:
+		print("AI COST GAME reads %.1f us/frame over %d frames (team plan every %.1f s, defense reads per CPU defender)" % [
+				float(_ai_cost_all_us) / float(maxi(_ai_cost_all_frames, 1)), _ai_cost_all_frames, READ_TICK])
+		return
+	print("AI COST at %d s: reads %.1f us/frame (plan %.1f, defense %.1f), max %d us, over %d frames" % [
+			int(rules.play_time), float(_ai_cost_us) / float(maxi(_ai_cost_frames, 1)),
+			float(_ai_cost_plan_us) / float(maxi(_ai_cost_frames, 1)),
+			float(_ai_cost_us - _ai_cost_plan_us) / float(maxi(_ai_cost_frames, 1)), _ai_cost_max, _ai_cost_frames])
+	_ai_cost_us = 0
+	_ai_cost_plan_us = 0
+	_ai_cost_frames = 0
+	_ai_cost_max = 0
+
+# P13-05: the read counters of this game, printed when some slot reads (nothing with --ai-legacy both)
+func _reads_summary() -> String:
+	var g := func(k: String) -> int:
+		return int(stats.get(k, 0))
+	var line := "READS"
+	for t in 2:
+		line += " | %s helps %d splits %d closeouts %d stops %d sprint_backs %d pokes_safe %d pokes_cross %d" % [
+				TEAM_NAMES[t], g.call("read_helps_t%d" % t), g.call("read_splits_t%d" % t),
+				g.call("read_closeouts_t%d" % t), g.call("read_stops_t%d" % t), g.call("read_sprint_backs_t%d" % t),
+				g.call("read_poke_safe_t%d" % t), g.call("read_poke_cross_t%d" % t)]
+	return line
+
 # P12-22: a field goal p takes now is a putback (his team's offensive rebound at most PUTBACK_SECS ago; the
 # putbacks stat's rule, read before release_shot() closes the window)
 func in_putback_window(p) -> bool:
@@ -2150,6 +2250,8 @@ func _physics_process(delta: float) -> void:
 			_humantest_block(delta)
 			_humantest_call(delta)
 			_humantest_guard_metric()
+	if team_reads(0) or team_reads(1):
+		_read_plan_tick(delta)   # P13-05: the team defense plans, before anyone moves
 	# free throws: nobody moves with the stick (no walking off the line, no crossovers)
 	var stick := Vector2.ZERO if rules.ft_active else _input_vector()
 	input.update(delta, stick)
@@ -2166,6 +2268,8 @@ func _physics_process(delta: float) -> void:
 	if not rules.ft_shot_live:
 		DefenseScript.check_jump_shot_block(self)   # free throws can't be blocked
 	_update_fire_trail()
+	if ai_cost:
+		_ai_cost_frame(false)
 
 	_update_camera()
 	_update_hud()
@@ -2602,6 +2706,10 @@ func on_game_over(winner: int) -> void:
 			print("POINTS %s" % str(points_by))
 		if Twists.active():
 			print(_twist_summary())
+		if team_reads(0) or team_reads(1):
+			print(_reads_summary())
+		if ai_cost:
+			_ai_cost_frame(true)
 		print(stats)
 		if humantest:
 			print(_ht_summary())

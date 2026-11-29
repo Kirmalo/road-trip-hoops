@@ -91,8 +91,43 @@ const CPU_JUMP_CHARGE := 0.65     # human shooter: he waits until the shot meter
 const KEEP_TIP_MAX_FT := 22.0     # a teammate this close to the ball can get the tip ...
 const KEEP_TIP_OPEN_FT := 5.0     # ... if he is at least this open (else Gate keeps it himself)
 
+# ---- P13-05 defense reads (docs/ai-plan.md 1.2 items 7-11). A CPU defender whose slot is on the legacy brain
+# (player.gd ai_legacy, --ai-legacy) runs today's code exactly and none of this. main.gd runs team_plan() every
+# main.READ_TICK; cpu_update() reads the cached plan. Nothing here rolls: the only rolls stay today's (the poke). ----
+const READ_HELP_FT := 16.0           # a drive inside this (ft from the rim) is a threat (Reads.drive_threat())
+const READ_HELP_DEPTH := 5.0         # the helper's spot: this far out from the rim on the handler's line to it ...
+const READ_HELP_DEPTH_SHARE := 0.6   # ... at most this share of the handler's distance (never behind him)
+const READ_HELP_TIME := 1.2          # the longest help, then he goes back to his man (no new help on this drive)
+const READ_SPLIT_SAG := 0.3          # the third man splits the two open men: their midpoint, this share toward the rim
+const READ_ROLE_SPRINT_FT := 3.0     # a helper / splitter / stopper sprints while this far from his spot
+const READ_CLOSEOUT_START_FT := 8.0  # a pass to my man (or his catch) with me this far off him: a closeout ...
+const READ_CLOSEOUT_CATCH_T := 0.6   # ... up to this long after his catch
+const READ_CLOSEOUT_TIME := 1.5      # the longest closeout
+const READ_CLOSEOUT_BRAKE_FT := 6.0  # he chops his steps inside this of his closeout spot ...
+const READ_CLOSEOUT_CHOP := 0.75     # ... speed x this while chopping (no sprint)
+const READ_CLOSEOUT_DONE_FT := 1.5   # ... and the closeout is over this close to it
+const READ_CLOSEOUT_FAR_FT := 5.0    # closeout gap on a man of threat 0 (a slasher: stay back, stop the drive) ...
+                                     # ... GAP_BALL_FT on a man of threat 1 (a shooter: short and hard)
+const READ_GAP_LOOSE_MULT := 1.3     # off-ball gap x this on a man of threat 0 (a big beyond the arc) ...
+const READ_GAP_TIGHT_MULT := 0.7     # ... x this on threat 1 (a shooter beyond the arc); threat 0.5 = today's gap
+const READ_TRANSITION_T := 4.0       # seconds after the other team gets the ball that the backcourt sprint back is on
+const READ_STOP_FT := 5.0            # "stop the ball": the stopper stands this far in front of the handler, toward the rim
+const READ_POKE_LAST_MULT := 0.5     # poke chance x this when I am the last man back (no teammate nearer the rim)
+const READ_POKE_SAFE_MULT := 0.5     # poke and reach chance x this when the other team is at game point
+const READ_POKE_CROSS_MULT := 1.5    # poke chance x this on a handler in a crossover with a teammate of mine behind me
+const READ_POKE_BEHIND_FT := 12.0    # ... within this of the handler and nearer the rim than him
+const Reads = preload("res://scripts/reads.gd")
+
 var p        # the player this brain belongs to
 var game
+
+# P13-05 read state (set by team_plan() and cpu_update(); unused on the legacy brain)
+var plan_role := ""          # "", "help", "split" (the two open men: mine and plan_slot's), "stop" (stop the ball)
+var plan_slot := -1          # split: the helper's slot (his man is the other open man)
+var man_threat := 0.5        # my man's threat (Reads.man_threat()), cached each tick
+var _closeout_t := 0.0       # seconds left of my closeout (0 = none)
+var _closeout_latch := false # this pass / catch already had its closeout
+var _tsprint_gain := -100.0  # gain_time() of the possession my last transition sprint back was counted in
 
 # block state (P2-07)
 var rolled_shot := -1        # game.shot_serial this defender's block try was already rolled for (once per shot)
@@ -125,9 +160,12 @@ func cpu_update(delta: float) -> void:
 	var man = game.teams[1 - p.team][p.index]
 	var guard_hoop: Vector2 = game.attack_hoop(man.team)
 	var ball = game.ball
+	var reads: bool = not p.ai_legacy   # P13-05: false (--ai-legacy, player.gd) = today's defense, exactly
 	var gap := GAP_FT * FT
 	if ball.holder == man:
 		gap = GAP_BALL_FT * FT
+	elif reads and game.in_frontcourt(man.position, man.team):
+		gap *= lerpf(READ_GAP_LOOSE_MULT, READ_GAP_TIGHT_MULT, man_threat)   # gap by man threat (0.5: today's)
 	var to_hoop: Vector2 = guard_hoop - man.position
 	var front: Vector2 = to_hoop.normalized()
 	if ball.holder == man and man.velocity.length() > 20.0:
@@ -145,12 +183,221 @@ func cpu_update(delta: float) -> void:
 	p.speed_mult = CPU_ON_BALL_SPEED if ball.holder == man else DEF_SPEED_MULT
 	# beaten by my man: sprint to recover
 	var beaten: float = (p.position.distance_to(guard_hoop) - man.position.distance_to(guard_hoop)) / FT
-	if beaten > p.CPU_BEATEN_FT and game.in_frontcourt(man.position, man.team):
+	if beaten > p.CPU_BEATEN_FT and (game.in_frontcourt(man.position, man.team) or (reads and _transition_back(man))):
 		p.cpu_turbo_want = true
 		p.speed_mult = 1.0
+	if reads:
+		var t0: int = Time.get_ticks_usec() if game.ai_cost else 0
+		_read_moves(delta, man, guard_hoop)   # closeout, then the plan's help / split / stop
+		if game.ai_cost:
+			game.ai_cost_add(Time.get_ticks_usec() - t0)
 	_update_crossover(delta, man)
-	_update_pokes(delta, man)
+	_update_pokes(delta, man, reads)
 	_update_block_jump(delta)
+
+# ---------------- P13-05 defense reads (never on the legacy brain) ----------------
+
+# The backcourt sprint back: his team got the ball at most READ_TRANSITION_T ago and he is ahead of me (the caller
+# checked he is CPU_BEATEN_FT closer to the hoop). Counted once per defender and possession.
+func _transition_back(man) -> bool:
+	if game.gain_team() != man.team or game.rules.play_time - game.gain_time() > READ_TRANSITION_T:
+		return false
+	if _tsprint_gain != game.gain_time():
+		_tsprint_gain = game.gain_time()
+		game.stat("read_sprint_backs_t%d" % p.team)
+	return true
+
+# The closeout (a pass to my man, or his catch, with me far off him: sprint, then chop the steps), else the team
+# plan's role for me (help on a drive, split the two open men, stop the ball in transition).
+func _read_moves(delta: float, man, hoop: Vector2) -> void:
+	var FT: float = game.FT
+	var ball = game.ball
+	var to_man: bool = ball.state == ball.PASS and ball.receiver == man
+	var has: bool = ball.holder == man
+	if not to_man and not has:
+		_closeout_latch = false
+		_closeout_t = 0.0
+	elif not _closeout_latch and (to_man or man.since_catch < READ_CLOSEOUT_CATCH_T) \
+			and p.position.distance_to(man.position) > READ_CLOSEOUT_START_FT * FT \
+			and game.in_frontcourt(man.position, man.team):
+		_closeout_latch = true
+		_closeout_t = READ_CLOSEOUT_TIME
+		game.stat("read_closeouts_t%d" % p.team)
+	if _closeout_t > 0.0:
+		_closeout_t -= delta
+		var to_hoop: Vector2 = hoop - man.position
+		var co_gap: float = lerpf(READ_CLOSEOUT_FAR_FT, GAP_BALL_FT, man_threat) * FT
+		var spot: Vector2 = man.position + to_hoop.normalized() * minf(co_gap, to_hoop.length() * 0.5)
+		p.target = spot
+		var d: float = p.position.distance_to(spot)
+		if d > READ_CLOSEOUT_BRAKE_FT * FT:
+			p.cpu_turbo_want = true    # the sprint ...
+			p.speed_mult = 1.0
+		else:
+			p.cpu_turbo_want = false   # ... then the chop: under control
+			p.speed_mult = READ_CLOSEOUT_CHOP
+			if d < READ_CLOSEOUT_DONE_FT * FT:
+				_closeout_t = 0.0
+		return
+	if plan_role == "" or has:
+		return
+	var h = ball.holder
+	if h == null or h.team == p.team:
+		return
+	var spot2: Vector2 = p.target
+	if plan_role == "help":
+		var hd: float = h.position.distance_to(hoop)
+		spot2 = hoop + (h.position - hoop).normalized() * minf(READ_HELP_DEPTH * FT, hd * READ_HELP_DEPTH_SHARE)
+	elif plan_role == "split":
+		if plan_slot < 0:
+			return
+		var other = game.teams[man.team][plan_slot]
+		spot2 = ((man.position + other.position) * 0.5).lerp(hoop, READ_SPLIT_SAG)
+	elif plan_role == "stop":
+		var to_rim: Vector2 = hoop - h.position
+		spot2 = h.position + to_rim.normalized() * minf(READ_STOP_FT * FT, to_rim.length() * 0.5)
+	p.target = spot2
+	p.speed_mult = 1.0
+	p.cpu_turbo_want = p.position.distance_to(spot2) > READ_ROLE_SPRINT_FT * FT
+
+# The poke chance's read (x1.0 = today): fewer gambles as the last man back or with the other team at game point,
+# more on a handler in a crossover with a teammate of mine behind me. Counted when it moves.
+func _poke_read_mult(h, reach: bool) -> float:
+	var m := 1.0
+	if game.rules.is_game_point(h.team):
+		m *= READ_POKE_SAFE_MULT
+	if reach:
+		return m
+	var hoop: Vector2 = game.attack_hoop(h.team)
+	var hd: float = h.position.distance_to(hoop)
+	var back := false
+	var behind := false
+	for mate in game.teams[p.team]:
+		if mate == p:
+			continue
+		var md: float = mate.position.distance_to(hoop)
+		if md < hd:
+			back = true
+			if mate.position.distance_to(h.position) < READ_POKE_BEHIND_FT * game.FT:
+				behind = true
+	if not back:
+		m *= READ_POKE_LAST_MULT
+	elif behind and "cross_t" in h and h.cross_t > 0.0:
+		m *= READ_POKE_CROSS_MULT
+	if m < 1.0:
+		game.stat("read_poke_safe_t%d" % p.team)
+	elif m > 1.0:
+		game.stat("read_poke_cross_t%d" % p.team)
+	return m
+
+# The team plan (main.gd, every READ_TICK, before the players move): for the team `dteam` defending, each man's
+# threat, then one role at most per defender: "stop" (the defender nearest the rim stops the ball when the other
+# team gets numbers in transition), else on a drive threat "help" (the off-ball defender nearest the help spot, up to
+# READ_HELP_TIME) and "split" (the third man). No switches: every role ends back on his own man. The human counts as a
+# defender where he stands (picked, he is never steered); a legacy slot is never given a role. Nothing rolls.
+static func team_plan(g, dteam: int, dt: float) -> void:
+	var ds: Array = g.teams[dteam]
+	var atk: Array = g.teams[1 - dteam]
+	var ball = g.ball
+	for d in ds:
+		d.def.plan_role = ""
+		d.def.plan_slot = -1
+	if ball.state == ball.DEAD or g.rules.ft_active:
+		_help_reset(g, dteam)
+		return
+	var hoop: Vector2 = g.attack_hoop(1 - dteam)
+	for i in mini(ds.size(), atk.size()):
+		var a = atk[i]
+		ds[i].def.man_threat = Reads.man_threat(a.position, hoop, g.is_three(a.position, hoop), int(a.rating("shooting")),
+				int(a.rating("finishing")))
+	var h = ball.holder if ball.state == ball.HELD else null
+	if h == null or h.team == dteam:
+		_help_reset(g, dteam)
+		return
+	if g.read_help_h[dteam] != h.index:
+		_help_reset(g, dteam)
+		g.read_help_h[dteam] = h.index
+	var apos: Array = g.read_pos[1 - dteam]
+	var dpos: Array = g.read_pos[dteam]
+	var dblk: Array = g.read_blk[dteam]
+	for i in atk.size():
+		apos[i] = atk[i].position
+	for i in ds.size():
+		dpos[i] = ds[i].position
+		dblk[i] = ds[i].rating("block")
+	var hd: float = h.position.distance_to(hoop)
+	var his_man = ds[h.index]
+	# transition: they have numbers and his man is not back: the defender nearest the rim stops the ball
+	if g.gain_team() == h.team and g.rules.play_time - g.gain_time() <= READ_TRANSITION_T \
+			and g.in_frontcourt(h.position, h.team) and his_man.position.distance_to(hoop) > hd:
+		var n: Vector2i = Reads.numbers(h.position, hoop, apos, dpos)
+		if n.x > n.y and n.y >= 1:
+			var best := -1
+			var best_d: float = hd
+			for i in ds.size():
+				var dd: float = ds[i].position.distance_to(hoop)
+				if i != h.index and dd < best_d:
+					best_d = dd
+					best = i
+			if best >= 0:
+				_help_reset(g, dteam)
+				g.read_help_h[dteam] = h.index
+				if _plans(g, ds[best]):
+					ds[best].def.plan_role = "stop"
+					if g.read_stop_gain[dteam] != g.gain_time():
+						g.read_stop_gain[dteam] = g.gain_time()
+						g.stat("read_stops_t%d" % dteam)
+				return
+	# help on a drive threat, and the split
+	var threat := 0.0
+	if hd <= READ_HELP_FT * g.FT and g.in_frontcourt(h.position, h.team):
+		threat = Reads.drive_threat(h.position, hoop, his_man.position, Reads.drive_lane(h.position, hoop, dpos, dblk))
+	if threat <= 0.0:
+		_help_reset(g, dteam)
+		g.read_help_h[dteam] = h.index
+		return
+	if g.read_help_used[dteam]:
+		return
+	var hs: int = g.read_help_slot[dteam]
+	if hs < 0:
+		var spot: Vector2 = hoop + (h.position - hoop).normalized() * minf(READ_HELP_DEPTH * g.FT, hd * READ_HELP_DEPTH_SHARE)
+		var best_d2 := INF
+		for i in ds.size():
+			if i == h.index:
+				continue
+			var dd2: float = ds[i].position.distance_to(spot)
+			if dd2 < best_d2:
+				best_d2 = dd2
+				hs = i
+		if hs < 0:
+			return
+		g.read_help_slot[dteam] = hs
+		g.read_help_t[dteam] = 0.0
+		if _plans(g, ds[hs]):
+			g.stat("read_helps_t%d" % dteam)
+	g.read_help_t[dteam] += dt
+	if g.read_help_t[dteam] > READ_HELP_TIME:
+		g.read_help_used[dteam] = true   # back to his man; no new help on this drive
+		g.read_help_slot[dteam] = -1
+		return
+	if _plans(g, ds[hs]):
+		ds[hs].def.plan_role = "help"
+	for i in ds.size():
+		if i != h.index and i != hs and _plans(g, ds[i]):
+			ds[i].def.plan_role = "split"
+			ds[i].def.plan_slot = hs
+			if g.read_help_t[dteam] <= dt:
+				g.stat("read_splits_t%d" % dteam)   # once per help
+
+static func _help_reset(g, dteam: int) -> void:
+	g.read_help_slot[dteam] = -1
+	g.read_help_t[dteam] = 0.0
+	g.read_help_used[dteam] = false
+	g.read_help_h[dteam] = -1
+
+# a defender the plan may steer: a CPU on the read brain (never the human, never a legacy slot)
+static func _plans(g, d) -> bool:
+	return not g.is_human(d) and not d.ai_legacy
 
 # Called by player.gd (P2-05) when a crossover starts near this CPU defender: true if it beats him (he stumbles).
 # Picks his reaction time for this crossover (beaten if slower than CPU_CROSS_BEAT_REACT, about 35%);
@@ -196,7 +443,7 @@ func _update_crossover(delta: float, man) -> void:
 		p.speed_mult = 1.0
 
 # Pokes at an exposed ball, timed on the dribble's floor touch when he's sharp enough.
-func _update_pokes(delta: float, man) -> void:
+func _update_pokes(delta: float, man, reads: bool = false) -> void:
 	_poke_gap -= delta
 	var h = game.ball.holder
 	if h != man or p.position.distance_to(man.position) >= POKE_RANGE_PX or p.stumble_t > 0.0 \
@@ -220,11 +467,17 @@ func _update_pokes(delta: float, man) -> void:
 	if not exposed:
 		game.stat("cpu_poke_skipped_shielded")
 		_poke_gap = CPU_POKE_RECHECK
-		if is_shielded(game, p, h) and game.rng.randf() < Difficulty.value(p.team, "shield_reach", CPU_SHIELD_REACH):
+		var reach_c: float = Difficulty.value(p.team, "shield_reach", CPU_SHIELD_REACH)
+		if reads and is_shielded(game, p, h):
+			reach_c *= _poke_read_mult(h, true)   # P13-05: no gambling reach at their game point (the same roll)
+		if is_shielded(game, p, h) and game.rng.randf() < reach_c:
 			game.stat("cpu_shield_reaches")   # reaches in at a shielded ball anyway (badly timed): may foul
 			_poke(h)
 		return
-	if game.rng.randf() >= Difficulty.value(p.team, "poke_chance", CPU_POKE_CHANCE):
+	var poke_c: float = Difficulty.value(p.team, "poke_chance", CPU_POKE_CHANCE)
+	if reads:
+		poke_c *= _poke_read_mult(h, false)   # P13-05 smarter pokes (the same roll, other odds)
+	if game.rng.randf() >= poke_c:
 		_poke_gap = CPU_POKE_RECHECK
 		return
 	_poke_on_time = game.rng.randf() < Difficulty.value(p.team, "poke_on_time", CPU_POKE_ON_TIME) * (1.0 + CPU_POKE_RATING_SPAN * p.rating_frac("steal"))
