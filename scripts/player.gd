@@ -564,16 +564,28 @@ const STYLE_LEAK_FT := 10.0          # leak: on the other team's shot he runs to
 # and motor's sprint back in defense.gd ----
 const BOSS_PATIENCE_BAR := 1.3       # patience: his shot bar x this for his patience (s) from the set's start ...
 const BOSS_CLOCK_FULL := 24.0        # ... (seconds, x the clock's length / this: an 18 s clock shortens it)
+# P13-12b patience on the drive (owner, VISION "Phase 13 boss patience"): in his patience a drive, a layup, a finish
+# and a post shot at the rim must be clearly good too, else he holds (sets up at the top or a wing, swings it, waits)
+const BOSS_PATIENCE_DRIVE_FT := 26.0 # his set starts (his patience) and a drive starts once the ball is inside this
+                                     # from the rim (the spots are 24.8) ...
+const BOSS_PATIENCE_LANE := 0.85     # ... clearly good: Reads.drive_lane() at least this (nobody in it, no protector
+                                     # waiting), his man beaten on a fake; a rim shot also a dunk in reach or a value
+                                     # clearing the bar x BOSS_PATIENCE_BAR
+const BOSS_PATIENCE_URG_MAX := 0.5   # never a hold with the clock's urgency over this (nor under READ_VETO_CLOCK)
+const BOSS_PATIENCE_HOLD_TIME := 1.2 # a held rim shot: he dribbles back out to the top or a wing this long (the reset)
+const BOSS_PATIENCE_GAP := 0.1       # a held drive this long (s of play) not looked at is a new one (counted again)
 const BOSS_CLUTCH_PTS := 4           # clutch: either team within this many points of the target ...
 const BOSS_CLUTCH_KEYS := ["usage", "three_chance", "pullup_chance"]   # ... these keys x (1 + clutch) ...
 const BOSS_CLUTCH_GAP := 0.15        # ... and his on-ball gap x (1 - this x clutch) (THE CLOSER's 1.0: x0.85)
 const BOSS_BURST_MIN_FT := 8.0       # burst: the all-out drive needs an open lane from this far out (today's sprint rule)
 const BOSS_MOTOR_ARRIVE_FT := 3.0    # motor: he sprints to his new spot (or back on defense) until this close
 const BOSS_MOTOR_BACK_T := 4.0       # motor on defense: the sprint back, at most this long after they get the ball
-const BOSS_COUNTERS := ["patience_looks", "patience_holds", "deep_threes", "clutch_frames", "clutch_shots",
-		"clutch_def_frames", "press_frames", "press_pokes", "anchor_frames", "grudges", "grudge_frames", "bursts",
-		"burst_held_frames", "burst_frames", "motor_spots", "motor_backs", "motor_frames", "shots_rim", "shots_mid",
-		"shots_three", "clock_used", "passes"]   # the BOSS line's counters (boss_<name>_t<team>), in this order
+const BOSS_COUNTERS := ["patience_looks", "patience_holds", "patience_drive_looks", "patience_drive_holds",
+		"patience_rim_holds", "patience_pass_holds", "patience_drive_frames", "deep_threes", "clutch_frames",
+		"clutch_shots", "clutch_def_frames", "press_frames", "press_pokes", "anchor_frames", "grudges",
+		"grudge_frames", "bursts", "burst_held_frames", "burst_frames", "motor_spots", "motor_backs", "motor_frames",
+		"shots_rim", "shots_mid", "shots_three", "clock_used", "passes", "team_shots", "team_clock_used", "his_shots",
+		"his_clock_used"]   # the BOSS line's counters (boss_<name>_t<team>), in this order
 var boss_amt := {}                # P13-12: his boss-only keys and amounts (styles.gd), {} for everyone else
 var _boss_on := false             # boss_amt has a key (a playstyle on the read brain)
 var _boss_logged := {}            # the BOSS event lines printed this game, by kind
@@ -586,8 +598,14 @@ var _motor_back := false          # motor: sprinting back on defense ...
 var _motor_back_gain := -100.0    # ... rolled for this gain_time()
 var _burst_gain := -100.0         # burst: gain_time() of the possession whose all-out drive was counted
 var _patience_veto := false       # patience: the last bar check failed only on his patience
-var _set_gain := -100.0           # patience: gain_time() of the possession whose set start is in _set_clock ...
-var _set_clock := 0.0             # ... the shot clock when his team's ball first got to the frontcourt
+var _set_gain := -100.0           # patience: gain_time() of the possession whose set has started ...
+var _pat_used := 0.0              # ... and his seconds with the ball since (P13-12b; P13-12: the shot clock's)
+var _touch_gain := -100.0         # P13-12b: gain_time() of the last possession he had the ball in the frontcourt
+var _pat_go := false              # P13-12b patience: a drive this possession was read clearly good (he plays on) ...
+var _pat_go_gain := -100.0        # ... gain_time() of that possession
+var _pat_wait := false            # ... he holds a drive: sets up at _pat_wait_to ...
+var _pat_wait_to := Vector2.ZERO
+var _pat_seen := -100.0           # ... play_time of the last frame he held it
 
 # ---- alley-oop (P2-09; owner Q5: automatic. The lob rule itself is ball.is_lob_target) ----
 const ALLEY_JUMP_TIME := 0.6      # seconds in the air for an alley-oop dunk
@@ -918,21 +936,29 @@ func _grudge_watch() -> void:
 # patience: for his patience (s, x the clock's length / BOSS_CLOCK_FULL: Memphis's 18 s clock shortens it) of shot
 # clock from the moment his team's ball first reaches the frontcourt this possession (the set starts; the walk up
 # itself takes about that long, so a count from the clock's start would never bite), his shot bar is x
-# BOSS_PATIENCE_BAR. _patience_watch() marks the set's start
+# BOSS_PATIENCE_BAR. _patience_watch() marks the set's start. P13-12b: the set starts once the ball first gets inside
+# BOSS_PATIENCE_DRIVE_FT (the arc and its spots; a walk up from half court ate most of his patience), and his patience
+# runs only while he has the ball (_pat_used: a swing pass and back still finds him patient)
 func _patience_on() -> bool:
 	var pa: float = bk("patience")
 	if pa <= 0.0 or _set_gain != game.gain_time():
 		return false
-	return _set_clock - game.shot_clock < pa * game.shot_clock_length() / BOSS_CLOCK_FULL
+	return _pat_used < pa * game.shot_clock_length() / BOSS_CLOCK_FULL
 
-# every frame of a patience man's: the shot clock when his team's ball first gets to the frontcourt this possession
-func _patience_watch() -> void:
+# every frame of a patience man's: when his team's ball first gets inside BOSS_PATIENCE_DRIVE_FT of the rim this
+# possession the set starts (P13-12b; P13-12: the frontcourt); from then on his own seconds with the ball count
+func _patience_watch(delta: float) -> void:
 	var ball = game.ball
-	if _set_gain == game.gain_time() or game.gain_team() != team or ball.state != ball.HELD or ball.holder == null \
-			or ball.holder.team != team or not game.in_frontcourt(ball.holder.position, team):
+	if _set_gain == game.gain_time():
+		if has_ball():
+			_pat_used += delta
+		return
+	if game.gain_team() != team or ball.state != ball.HELD or ball.holder == null \
+			or ball.holder.team != team or not game.in_frontcourt(ball.holder.position, team) \
+			or ball.holder.position.distance_to(game.attack_hoop(team)) > BOSS_PATIENCE_DRIVE_FT * game.FT:
 		return
 	_set_gain = game.gain_time()
-	_set_clock = game.shot_clock
+	_pat_used = 0.0
 
 # the selectivity a jumper's bar uses: his type's, x BOSS_PATIENCE_BAR in his patience; a jumper that clears the
 # plain bar but not the patient one is a patience hold (_patience_veto; counted when the chain picks a jumper)
@@ -945,6 +971,103 @@ func _bar_ok(my_v: float, urg: float) -> bool:
 	game.stat("boss_patience_looks_t%d" % team)   # a decision in his patience (the bar x BOSS_PATIENCE_BAR)
 	_patience_veto = ok and not Reads.clears_bar(my_v, urg, sel * BOSS_PATIENCE_BAR, rs)
 	return ok and not _patience_veto
+
+# P13-12b: the patience hold applies (his patience, the clock safe: not under READ_VETO_CLOCK, urgency at most
+# BOSS_PATIENCE_URG_MAX), no drive this possession read clearly good yet, his man not beaten on a fake
+func _patience_holds_now() -> bool:
+	if _pat_go_gain != game.gain_time():
+		_pat_go = false
+	if _pat_go or cpu_drive_t > 0.0 or game.shot_clock < READ_VETO_CLOCK or not _patience_on():
+		return false
+	return Reads.urgency(game.shot_clock, game.shot_clock_length()) <= BOSS_PATIENCE_URG_MAX
+
+# the lane to the rim is clearly good (Reads.drive_lane() >= BOSS_PATIENCE_LANE): he plays on this possession
+func _patience_lane_good(hoop: Vector2) -> bool:
+	_read_fill_opps()
+	if Reads.drive_lane(position, hoop, _read_opps, _read_blocks) < BOSS_PATIENCE_LANE:
+		return false
+	_pat_go = true
+	_pat_go_gain = game.gain_time()
+	return true
+
+# P13-12b, the drive (every frame of a patience man's with the ball in the frontcourt): inside BOSS_PATIENCE_DRIVE_FT
+# in his patience a drive that is not clearly good is held: he sets up at the nearest of the top and the wings, no
+# sprint, while the chain runs (the jumper through the patient bar, the swing pass, the crossover); the lane is read
+# again every frame, so the moment it opens he goes. Counted once per held drive (patience_drive_looks / _holds).
+# True while he holds (target set)
+func _patience_drive(hoop: Vector2, dist_ft: float, skip: bool) -> bool:
+	var now: float = game.rules.play_time
+	if now - _pat_seen > BOSS_PATIENCE_GAP:
+		_pat_wait = false   # a new look (the ball came back to him, a new possession)
+	if skip or (not _pat_wait and dist_ft > BOSS_PATIENCE_DRIVE_FT) or not _patience_holds_now():
+		_pat_wait = false
+		return false
+	if not _pat_wait:
+		game.stat("boss_patience_drive_looks_t%d" % team)
+	if _patience_lane_good(hoop):
+		_pat_wait = false
+		return false
+	_pat_seen = now
+	if not _pat_wait:
+		_pat_wait = true
+		_pat_wait_to = _patience_spot(hoop)
+		game.stat("boss_patience_drive_holds_t%d" % team)
+		_boss_log("patience_drive", "holds a drive %.0f ft out, %.0f s on the clock: sets it up" % [dist_ft, game.shot_clock])
+	game.stat("boss_patience_drive_frames_t%d" % team)
+	target = _pat_wait_to
+	cpu_turbo_want = false
+	return true
+
+# P13-12b, a rim shot (a layup, a finish, a post shot) in his patience: clearly good is a dunk in reach, the lane
+# (_patience_lane_good()) or its value clearing the bar x BOSS_PATIENCE_BAR; else he holds: backs out to the top or a
+# wing for BOSS_PATIENCE_HOLD_TIME (the reset move) and the drive hold takes over. True when he holds
+func _patience_rim_hold(hoop: Vector2, dist_ft: float) -> bool:
+	if not _patience_holds_now():
+		return false
+	game.stat("boss_patience_drive_looks_t%d" % team)
+	if (dist_ft <= dunk_range() and is_dunk_speed()) or _patience_lane_good(hoop):
+		return false
+	var urg: float = Reads.urgency(game.shot_clock, game.shot_clock_length())
+	var my_v: float = Reads.shot_value(game.shot_probability(self, Reads.READ_QUALITY), 1, _read_need())
+	var rs: float = Difficulty.value(team, "read_strength", 1.0)
+	if Reads.clears_bar(my_v, urg, sv("selectivity", 1.0) * BOSS_PATIENCE_BAR, rs):
+		_pat_go = true
+		_pat_go_gain = game.gain_time()
+		return false
+	_read_reset_to = _patience_spot(hoop)
+	_read_reset_t = BOSS_PATIENCE_HOLD_TIME
+	target = _read_reset_to
+	cpu_turbo_want = false
+	post_t = 0.0
+	game.stat("boss_patience_drive_holds_t%d" % team)
+	game.stat("boss_patience_rim_holds_t%d" % team)
+	_boss_log("patience_rim", "holds a rim shot %.0f ft out, %.0f s on the clock: backs it out"
+			% [dist_ft, game.shot_clock])
+	return true
+
+# P13-12b: while he holds a drive (this frame) the swing pass of the read chain goes only to a clearly good look (its
+# pass value clears the bar x BOSS_PATIENCE_BAR), else he keeps it and works the clock (patience_pass_holds). The lob
+# and the kick-out reads stay as they are
+func _patience_pass_ok(urg: float) -> bool:
+	if not _pat_wait or _pat_seen != game.rules.play_time:
+		return true
+	var rs: float = Difficulty.value(team, "read_strength", 1.0)
+	if Reads.clears_bar(_read_pass_val, urg, sv("selectivity", 1.0) * BOSS_PATIENCE_BAR, rs):
+		return true
+	game.stat("boss_patience_pass_holds_t%d" % team)
+	return false
+
+# the nearest of the top and the wings (spaced_spot(): SPACE THE FLOOR moves them out)
+func _patience_spot(hoop: Vector2) -> Vector2:
+	var best: Vector2 = position
+	var best_d := INF
+	for k in [0, 1, 2]:
+		var sp: Vector2 = spaced_spot(hoop, spot_pos(hoop, k))
+		var dd: float = sp.distance_to(position)
+		if dd < best_d:
+			best_d = dd
+			best = sp
+	return best
 
 # burst (the handler in the frontcourt): no sprint (the open-lane sprint of today held) until the lane to the rim is
 # open (lane_open()) from BOSS_BURST_MIN_FT+ out, then he sprints it all out; after a bite he still drives on turbo.
@@ -1001,6 +1124,20 @@ func _boss_shot_log(d_ft: float) -> void:
 		game.stat("boss_clutch_shots_t%d" % team)
 	if zone == "three" and d_ft > CPU_THREE_MAX_FT and boss_amt.has("deep_ft"):
 		game.stat("boss_deep_threes_t%d" % team)
+
+# P13-12b: a CPU field goal of a team with a boss: the shot clock it used (team_shots / team_clock_used), and on a
+# possession the boss had the ball in the frontcourt (his_shots / his_clock_used). Counters only
+func _boss_team_pace() -> void:
+	for pl in game.teams[team]:
+		if not pl._boss_on:
+			continue
+		var used: int = int(game.shot_clock_length() - game.shot_clock)
+		game.stat("boss_team_shots_t%d" % team)
+		game.stat_add("boss_team_clock_used_t%d" % team, used)
+		if pl._touch_gain == game.gain_time():
+			game.stat("boss_his_shots_t%d" % team)
+			game.stat_add("boss_his_clock_used_t%d" % team, used)
+		return
 
 func _who(pl) -> String:
 	return str(pl.pname) if str(pl.pname) != "" else ("%s %d" % ["BLUE" if pl.team == 0 else "RED", pl.index])
@@ -1130,10 +1267,12 @@ func update(delta: float, is_human: bool, input_vec: Vector2) -> void:
 	if signature != "":
 		_sig_timers(delta)   # P11-17 coast, steal_break
 	if _boss_on:
+		if has_ball() and game.in_frontcourt(position, team):
+			_touch_gain = game.gain_time()   # P13-12b: his possession (the pace counters)
 		if boss_amt.has("grudge"):
 			_grudge_watch()   # P13-12 grudge: who scored on him
 		if boss_amt.has("patience"):
-			_patience_watch()   # P13-12 patience: when the set starts
+			_patience_watch(delta)   # P13-12 patience: when the set starts (P13-12b: and his seconds with the ball)
 		if boss_amt.has("clutch") and not is_human and clutch_time():
 			game.stat("boss_clutch_frames_t%d" % team)
 	if pullup_mark and not shooting and not has_ball():
@@ -1749,6 +1888,8 @@ func start_shot() -> void:
 		var d_ft: float = position.distance_to(game.attack_hoop(team)) / game.FT
 		if _boss_on and not at_free_throw() and not game.is_human(self):
 			_boss_shot_log(d_ft)   # P13-12: a boss's shot map and pace (counters only)
+		if not at_free_throw() and not game.is_human(self):
+			_boss_team_pace()   # P13-12b: his team's pace (counters only)
 		if d_ft <= LAYUP_RANGE and not at_free_throw():
 			start_rim_move(d_ft)
 			return
@@ -2965,6 +3106,9 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		return
 	if _style_on and not ai_legacy and _read_post(delta, hoop, dist_ft, open_ft):
 		return   # P13-10 post_up: backing his man down, then the close shot
+	var pat: bool = _boss_on and not ai_legacy and bk("patience") > 0.0   # P13-12b: patience holds drives too
+	if pat:
+		_patience_drive(hoop, dist_ft, resetting or fast_break)
 	# attack the rim: once per drive, maybe pull up early for a layup; at full speed close in, dunk
 	if dist_ft > LAYUP_RANGE + 2.0:
 		cpu_rim_rolled = false
@@ -2980,6 +3124,8 @@ func handler_ai(delta: float, hoop: Vector2) -> void:
 		elif signature == SIG_EURO_STEP and open_ft < CPU_LAYUP_GUARD_FT:
 			lay_p = EURO_CPU_LAYUP          # P11-17: the Euro-step past the man on him
 		if game.rng.randf() < lay_p:
+			if pat and not fast_break and _patience_rim_hold(hoop, dist_ft):
+				return   # P13-12b: not clearly good in his patience
 			start_shot()
 			return
 	if dist_ft <= dunk_range() and is_dunk_speed():
@@ -3073,6 +3219,8 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 	_patience_veto = false
 	var bar_ok: bool = game.shot_clock < READ_VETO_CLOCK or _bar_ok(my_v, urg)
 	if dist_ft < CPU_FINISH_FT:
+		if _boss_on and bk("patience") > 0.0 and _patience_rim_hold(hoop, dist_ft):
+			return   # P13-12b: the finish is not clearly good in his patience
 		start_shot()
 	elif game.shot_clock < CPU_CLOCK_SHOOT and dist_ft < CPU_CLOCK_SHOOT_FT:
 		start_shot()
@@ -3117,7 +3265,7 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "")
 	elif game.rng.randf() < (NO_LOOK_CPU_PASS if signature == SIG_NO_LOOK else sv("pass_chance", CPU_PASS_CHANCE)):
 		var mate = _read_best_pass(hoop, need_pts)
-		if mate != null and _read_pass_val > my_v:
+		if mate != null and _read_pass_val > my_v and _patience_pass_ok(urg):
 			_read_pass(mate)
 
 # A jumper the chain chose. Under the bar: vetoed (read_vetoes), and maybe a teammate worth more gets it. Over the
@@ -3129,7 +3277,8 @@ func _read_jumper(hoop: Vector2, my_v: float, bar_ok: bool, need_pts: int, stat_
 			game.stat("boss_patience_holds_t%d" % team)   # P13-12: he waits for a better look (his patience)
 			_boss_log("patience", "holds a jumper the bar would take, %.0f s on the clock" % game.shot_clock)
 		var vm = _read_best_pass(hoop, need_pts)
-		if vm != null and _read_pass_val > my_v and game.rng.randf() < sv("pass_chance", READ_VETO_PASS_CHANCE):
+		if vm != null and _read_pass_val > my_v and game.rng.randf() < sv("pass_chance", READ_VETO_PASS_CHANCE) \
+				and _patience_pass_ok(Reads.urgency(game.shot_clock, game.shot_clock_length())):
 			_read_pass(vm)
 		return false
 	var bm = _read_best_pass(hoop, need_pts)
@@ -3247,6 +3396,8 @@ func _read_post(delta: float, hoop: Vector2, dist_ft: float, open_ft: float) -> 
 	if dist_ft > POST_SHOT_FT and post_t > 0.0 and game.shot_clock >= CPU_CLOCK_SHOOT:
 		return true
 	post_t = 0.0
+	if dist_ft <= LAYUP_RANGE and _boss_on and bk("patience") > 0.0 and _patience_rim_hold(hoop, dist_ft):
+		return true   # P13-12b: the post shot at the rim is not clearly good in his patience: back it out
 	game.stat("style_post_shots_t%d" % team)
 	if dist_ft <= LAYUP_RANGE:
 		start_shot()

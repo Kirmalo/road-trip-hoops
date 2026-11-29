@@ -188,6 +188,26 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   f756f84. 5-6 games per boss (Hard): every key fires; `patience` almost never bites (0.2 holds a game: the bar at
   selectivity 1.3 already holds him), owner/lead to confirm. Self tests OK; `--ai-cost` 21.3-21.7 us/frame (f756f84
   22.0-22.1, same games/seeds).
+- **P13-12b** | REVIEW | Boss patience also holds drives | gameplay A | `scripts/player.gd` | owner (VISION "Phase 13
+  boss patience (after P13-12)"): in his patience he also passes up rim drives and post shots that are not clearly
+  good, so he visibly works the clock | P13-12
+  REVIEW: the set (his patience) starts when the ball first gets inside `BOSS_PATIENCE_DRIVE_FT` 26 of the rim (was the
+  frontcourt: the walk up ate it), and his patience runs only on his own seconds with the ball (`_pat_used`).
+  `_patience_drive()`: inside 26 ft a drive that is not clearly good (`Reads.drive_lane()` >= `BOSS_PATIENCE_LANE`
+  0.85, or his man beaten on a fake) is held: he sets up at the nearest of the top and the wings, no sprint, the chain
+  runs (jumpers through the patient bar; `_patience_pass_ok()`: the read pass only to a look whose pass value clears
+  the patient bar). `_patience_rim_hold()`: a layup roll, a finish and a post-up rim shot need a dunk, the lane or a
+  value over the patient bar, else he backs out (`BOSS_PATIENCE_HOLD_TIME` 1.2). One open lane = he plays on for the
+  possession. Never under `READ_VETO_CLOCK` or over `BOSS_PATIENCE_URG_MAX` 0.5 urgency. Counters
+  `boss_patience_drive_looks` / `_holds` / `_frames`, `_rim_holds`, `_pass_holds`, and the pace `boss_team_shots` /
+  `_clock_used`, `boss_his_shots` / `_clock_used` (his team's field goals on a possession he had the ball in the
+  frontcourt). 12 games a boss, Hard, same seeds vs 278b1f5 (base given the same counters in a scratch copy): Mayor
+  his possessions 8.7 -> 10.0 s a shot, his own shots 8.6 -> 11.4, team 7.3 -> 8.2, 14.5 held drives + 20.5 held
+  jumpers a game (0.2), County Line 5 -> 4 wins of 12; Smoke 8.3 -> 9.4, own 7.1 -> 9.2, team 7.7 -> 8.0, 14.9 held
+  drives, Riverside 6 -> 9 of 12; no shot clock violations (0 / 0), games 9.8-10.2 min (9.0), 54-60 shots at 53%,
+  OREB 28-29%. Seeded `--ai-legacy both` (Hard, Normal, Mayor and Smoke boss games, `--humantest`) and non-boss read
+  games (Quick Game, SPACE THE FLOOR, Seattle game 2, `--humantest`) byte for byte with 278b1f5. `--readtest`,
+  `--styletest`, `--legendtest` OK.
 - **P13-13** | TODO | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
   type, none over 55%), rebounds, interceptions | P13-10 merged
 
