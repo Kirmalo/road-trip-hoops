@@ -137,8 +137,22 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `--ratingtest` prints the lean table and the level keys (OK). Seeded `--ai-legacy both` byte for byte with 584b13e
   (Quick Game plain and styled, Memphis boss game on Easy, `--humantest`, a challenge). The readers (one line each
   in player.gd / defense.gd) are not wired: the exact lines are in the report for the coordinator to route.
-- **P13-09** | TODO | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
+- **P13-09** | REVIEW | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
   bad shots halved, helps, closeouts, legacy byte for byte, `--ai-cost` | P13-04, P13-05 merged
+  Note (7ccc338, Hard, gym, 200 games a cell): reads 54.3 shots, 55.7%, 9:34, loser 15.8, fouls 2.3, OOB 0.9, OREB
+  23.2%, interceptions 0.5, 0 shot-clock violations, BLUE 50.0% / Kings 48.0% (legacy 200: 60.5, 52.4%, 9:33, 15.9,
+  2.1, 1.2, 26.1%, 2.8, 0, matching phase12.md). Bad shots (odds x points < 0.4, clock > 6 s) 7.1 -> 0.6 a game
+  (-92%), mean shot value 0.652 -> 0.712; inside-the-arc jumpers 17.1 -> 3.3. Helps 22.3, closeouts 30.1 a game.
+  `--ai-legacy both` byte for byte with 96bb720 (seeds 11, 4242). `--ai-cost` 16-22 us/frame. Reads RED vs legacy
+  BLUE (`--ai-legacy blue`) 71.0% (SE 3.2); stand-in human `--ai-legacy 0` RED 61.7% (60 games): an upgrade, for
+  P13-14. Bugs P13-B1, P13-B2 (minor, test output); no gameplay bugs.
+
+### Bugs (P13-09)
+- **P13-B1** | TODO | `--ai-cost` misses the handler's `_read_decide()` time (about 1.9 us/frame) and prints the
+  P13-07 off-ball reads as "defense" | gameplay A | `scripts/player.gd` (time the `_read_decide()` call through
+  `_read_cost()`), `scripts/main.gd` (a third sum: plan / defense / offense) | `docs/qa/phase13-reads.md` 10
+- **P13-B2** | TODO | the `READS` line has only P13-05's counters (vetoes, read passes, resets and the P13-07 counters
+  print only in the stats) | gameplay B | `scripts/main.gd` (`READS` line) | `docs/qa/phase13-reads.md` 10
 
 ### Wave 4
 - **P13-10** | TODO | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
