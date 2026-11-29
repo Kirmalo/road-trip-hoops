@@ -92,9 +92,16 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
 - **P13-05** | TODO | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
   `--ai-cost`) | help and split, closeouts, gap by threat, transition sprint back, smarter pokes; no switches;
   legacy exact | P13-01, P13-03
-- **P13-06** | TODO | Card tags | gameplay C | `scripts/lineup.gd`, `scripts/draft.gd`, `scripts/recruit.gd`,
+- **P13-06** | REVIEW | Card tags | gameplay C | `scripts/lineup.gd`, `scripts/draft.gd`, `scripts/recruit.gd`,
   `scripts/title.gd` (CREW list), `scripts/hall.gd` | tags as plan part 5; fits 1280 x 720 and 2400 x 1080;
   `--titletest`, `--backtest`, `--trip-test --screens` pass | P13-01
+  REVIEW: a style tag (Styles.tag() / tag_color()) on the lineup cards (top-left under BOSS / LEGEND, DRAFTED below;
+  the side panel after "rating n"), draft cards (own row under the role, CARD_SIZE 314 -> 340), recruit cards (under
+  the portrait), the CREW list (a STYLE column after the role; list 1180 -> 1240, STAT_W 112, long names / roles
+  shrink further and clip so columns line up) and the Hall detail ("STYLE" + tag under the archetype). A playstyle is
+  gold text on dark, a type white on its colour, a legend's type on his chapter colour. --titletest, --backtest,
+  --trip-test --target 3 (headless and xvfb --screens, 1280 x 720 and 2400 x 1080) pass; shots
+  `docs/qa/shots/phase13/p13-06_*.png`.
 
 ### Wave 3
 - **P13-07** | TODO | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
