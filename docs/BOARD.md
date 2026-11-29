@@ -44,10 +44,7 @@ Scope (`docs/ai-plan.md`):
   the game count per cell and the standard error.
 
 ## Todo
-- **P13-00** | Plan review | owner (lead writes the answers) | `docs/ai-plan.md`, `docs/VISION.md`, this board |
-  DONE when the owner approves the plan: the types table, the legend rule, the boss playstyles and Q1-Q5 answered.
-  The lead then writes the answers into VISION and this board | none
-- Everything in "Tasks by wave" (all TODO until P13-00 is done).
+- Everything in "Tasks by wave".
 
 ## Doing
 
@@ -55,6 +52,8 @@ Scope (`docs/ai-plan.md`):
 
 ## Done
 - **P13-P** Plan written: `docs/ai-plan.md` (lead, 2026-11-29). No code changed.
+- **P13-00** Plan review DONE (owner, 2026-11-29): the types table, the legend rule and the boss playstyles approved;
+  Q1 a, Q2 a, Q3 the CPU calls for the ball (looks to pick, P13-23), Q4 a, Q5 a (VISION "Phase 13 plan answers")
 
 ## Tasks by wave
 Format: **id** | title | owner | files it may touch | done when | waits for. Details in `docs/ai-plan.md` part 8.
@@ -126,6 +125,15 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   it, known issues, 2-4 questions | P13-20
 - **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
   P13-21
+
+### Ball call (owner Q3: a wide-open CPU teammate calls for the ball, visual only)
+- **P13-23** | TODO | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
+  / `.gif` | 3-4 original looks drawn in the game's style (no new player frames needed unless one look asks for
+  it): e.g. a BALL! comic bubble, a raised-hand flash, a team-color pulse ring, an arrow at the screen edge when he
+  is off screen; shown over a real game shot; the owner picks one | check 0
+- **P13-24** | TODO | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
+  that he is wide open from `reads.gd` | the owner's pick, only while the human holds the ball, never in the sim;
+  shots on gym and NEON DOME, left-handed too | P13-23 picked, P13-07
 
 ## Parallel plan (never two tasks on the same file in one wave; at most 3 agent tasks a wave)
 | Wave | Tasks | Files | Notes |
