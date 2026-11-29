@@ -41,6 +41,8 @@ const CountdownScript = preload("res://scripts/countdown.gd")   # P8-31: the 3-2
 # and the verdict). Loaded at run time, so a missing file changes nothing; Quick Game and the trip never add it.
 const CHALLENGE_PATH := "res://scripts/challenge.gd"
 const LEGENDS_PATH := "res://scripts/legends.gd"   # --legendtest, --challenge <id> (Legends.test_match())
+const STYLES_PATH := "res://scripts/styles.gd"     # P13-01: --styletest (loaded only with the flag)
+const READS_PATH := "res://scripts/reads.gd"       # P13-03: --readtest / --styletest run Reads.self_test() if it exists
 # P9-24 mentor perks: a player's perk (player.perk(key, default), from his match dict) is read at one spot per key:
 # close_shot_bonus, three_bonus and contested_layup_bonus here in shot_probability(), pass_speed_mult in
 # _perk_pass_step(), dunk_reach_mult in player.dunk_reach(), block_window_mult in defense._jump_timing(). P10-22 (the
@@ -446,6 +448,17 @@ func _ready() -> void:
 		set_physics_process(false)
 		set_process(false)
 		get_tree().quit(0 if ok_t else 1)
+		return
+	if OS.get_cmdline_user_args().has("--styletest") or OS.get_cmdline_user_args().has("--readtest"):
+		# test only (P13-01): --styletest = the style tables and every player's type (styles.gd), then the read
+		# layer's self test when reads.gd exists; --readtest = only the read layer's. Both loaded at run time.
+		var ok_st: bool = true
+		if OS.get_cmdline_user_args().has("--styletest"):
+			ok_st = bool((load(STYLES_PATH) as GDScript).call("styletest"))
+		ok_st = _readtest(OS.get_cmdline_user_args().has("--readtest")) and ok_st
+		set_physics_process(false)
+		set_process(false)
+		get_tree().quit(0 if ok_st else 1)
 		return
 	# test only (-- --anim-test, P6-24): a game is built (CPU vs CPU, no panels) and the driver added to it
 	anim_test = OS.get_cmdline_user_args().has("--anim-test")
@@ -1037,6 +1050,25 @@ func _city_autoplay() -> bool:
 		if args.has(f):
 			return false
 	return true
+
+# test only (--readtest / --styletest, P13-01): Reads.self_test() when reads.gd exists (a bool, or a String with ""
+# = OK); prints READTEST OK / FAILED. A missing reads.gd is a note (true) unless must_exist (--readtest: a failure).
+func _readtest(must_exist: bool) -> bool:
+	if not ResourceLoader.exists(READS_PATH):
+		print("READTEST %s: %s is missing" % ["FAILED" if must_exist else "NOTE", READS_PATH])
+		return not must_exist
+	var rs: GDScript = load(READS_PATH) as GDScript
+	if rs == null or not rs.has_method("self_test"):
+		print("READTEST FAILED: reads.gd has no self_test()")
+		return false
+	var res = rs.call("self_test")
+	var why: String = ""
+	if res is bool:
+		why = "" if res else "self_test() returned false"
+	else:
+		why = str(res)
+	print("READTEST OK" if why == "" else "READTEST FAILED: " + why)
+	return why == ""
 
 # test only (-- --ratingtest): print the ratings table (ratings.gd) and quit
 func _ratingtest() -> void:
