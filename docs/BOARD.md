@@ -136,7 +136,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
     rings pulse out under his feet, a small arrow bounces over his head), D EDGE TAG + ! (off screen a team-color tag
     with a ball at the screen edge points at him; on screen a round ! badge). Over shot_1 (BLUE) and shot_5 (RED),
     1:1; no game code.
-- **P13-24** | TODO | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
+- **P13-24** | TODO (owner picked A, the BALL! bubble) | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
   that he is wide open from `reads.gd` | the owner's pick, only while the human holds the ball, never in the sim;
   shots on gym and NEON DOME, left-handed too | P13-23 picked, P13-07
 
