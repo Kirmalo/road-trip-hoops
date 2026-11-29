@@ -59,7 +59,10 @@ Scope (`docs/ai-plan.md`):
 Format: **id** | title | owner | files it may touch | done when | waits for. Details in `docs/ai-plan.md` part 8.
 
 ### Wave 1 (after P13-00)
-- **P13-01** | TODO | Styles data | gameplay A | `scripts/styles.gd` (new), `scripts/cities.gd` (`type` /
+- **P13-01** | REVIEW (styles.gd: the 6 types, 8 playstyles, the legend shape rule, `type_of()` / `tag()` /
+  `tag_color()` / `value()` / `spots()`; `type` / `playstyle` on all 47 cities.gd rows; `--styletest` OK, `--readtest`
+  runs reads.gd's self test when it exists; playstyle names pass the namecheck lists by the text rule; seeded
+  `--autoplay`, a boss game, a challenge and `--humantest` byte for byte) | Styles data | gameplay A | `scripts/styles.gd` (new), `scripts/cities.gd` (`type` /
   `playstyle` keys only), `scripts/main.gd` (`--styletest`, `--readtest` hooks only) | the approved tables;
   `Styles.type_of()` for all 47 players, the 24 legends and ""; `Styles.tag()`; STYLETEST OK; boss names checked;
   seeded `--autoplay` byte for byte | P13-00
