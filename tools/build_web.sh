@@ -5,6 +5,7 @@
 #   tools/build_web.sh --zip      build fresh, then write the itch.io web ZIP
 #                                 build/release/road-trip-hoops-<version>-web.zip (index.html at its root)
 #   tools/build_web.sh --zip --publish   both (any order)
+#   tools/build_web.sh --publish --preview   publish into preview/ on gh-pages only (the main game stays)
 # <version> is project.godot's application/config/version ("dev" while that key is missing or empty).
 # Needs Godot 4.3 on PATH as `godot` and the 4.3 web templates (web_nothreads_release.zip) in
 # ~/.local/share/godot/export_templates/4.3.stable/ (see docs/TEAM.md). --zip also needs `zip`.
@@ -13,11 +14,13 @@ cd "$(dirname "$0")/.."
 
 do_zip=0
 do_publish=0
+do_preview=0
 for arg in "$@"; do
   case "$arg" in
     --zip) do_zip=1 ;;
     --publish) do_publish=1 ;;
-    *) echo "Unknown option: $arg (use --zip and/or --publish)" >&2; exit 2 ;;
+    --preview) do_preview=1 ;;
+    *) echo "Unknown option: $arg (use --zip, --publish and/or --preview)" >&2; exit 2 ;;
   esac
 done
 
@@ -83,13 +86,23 @@ if [ "$do_publish" = 1 ]; then
     git -C "$tmp" checkout -q --orphan gh-pages
     git -C "$tmp" rm -rq --cached . >/dev/null 2>&1 || true
   fi
-  find "$tmp" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-  cp build/web/* "$tmp/"
+  if [ "$do_preview" = 1 ]; then
+    # --preview: only the preview/ folder changes; the main game at the root stays as it is.
+    rm -rf "$tmp/preview"
+    mkdir -p "$tmp/preview"
+    cp build/web/* "$tmp/preview/"
+    printf 'Road Trip Hoops PREVIEW web build from %s (%s). Built by tools/build_web.sh --preview.\n' \
+      "$src_branch" "$src_commit" > "$tmp/preview/README.txt"
+  else
+    # The main game: everything at the root is replaced; a preview/ folder is kept.
+    find "$tmp" -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
+    cp build/web/* "$tmp/"
+    printf 'Road Trip Hoops web build from %s (%s). Built by tools/build_web.sh; do not edit by hand.\n' \
+      "$src_branch" "$src_commit" > "$tmp/README.txt"
+  fi
   touch "$tmp/.nojekyll"
-  printf 'Road Trip Hoops web build from %s (%s). Built by tools/build_web.sh; do not edit by hand.\n' \
-    "$src_branch" "$src_commit" > "$tmp/README.txt"
   git -C "$tmp" add -A
-  git -C "$tmp" commit -q -m "Web build from $src_branch $src_commit" || echo "No changes to publish"
+  git -C "$tmp" commit -q -m "Web build$( [ "$do_preview" = 1 ] && echo " (preview)") from $src_branch $src_commit" || echo "No changes to publish"
   for i in 1 2 3 4; do git -C "$tmp" push -q -u origin gh-pages && break || sleep $((2 ** i)); done
   git worktree remove --force "$tmp"
   echo "Published to gh-pages"
