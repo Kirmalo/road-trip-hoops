@@ -554,6 +554,7 @@ const POST_BACKDOWN_T := 1.5         # ... for up to this long (POST_BACKDOWN_T,
 const POST_BACKDOWN_SPEED := 0.45    # ... at this share of his speed, no sprint ...
 const POST_SHOT_FT := 7.0            # ... and goes up once this close (or the time is up): a close shot
 const POST_DOUBLE_FT := 6.0          # a second defender this close while he backs down: he looks to kick it out (once)
+const STYLE_THREE_ROOM_CAP := 1.5   # P13-B3: an off-the-dribble 2's room is CPU_THREE_OPEN_FT / three_chance (1..this)
 const STYLE_LEAK_FT := 10.0          # leak: on the other team's shot he runs to this far past half court, his way
 
 # ---- P13-12 boss playstyles (docs/ai-plan.md part 3; the amounts are styles.gd's PLAYSTYLES tables). The boss-only
@@ -3253,7 +3254,7 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 			or guard_behind) and game.rng.randf() < sv("pullup_chance", Difficulty.value_for(self, "pullup_chance", CPU_PULLUP_CHANCE)):
 		_read_jumper(hoop, my_v, bar_ok, need_pts, "pullups_t%d" % team)
 	elif three_set and dist_ft <= CPU_THREE_MAX_FT + (DEEP_SET_EXTRA_FT if signature == SIG_DEEP_SET else bk("deep_ft")) \
-			and open_ft >= CPU_THREE_OPEN_FT and game.rng.randf() \
+			and open_ft >= _three_room_ft() and game.rng.randf() \
 			< sv("three_chance", Difficulty.value_for(self, "three_chance", CPU_THREE_CHANCE)) * Twists.value("long_shot_mult", 1.0):
 		if _read_jumper(hoop, my_v, bar_ok, need_pts, "cpu_threes"):
 			cpu_three_try = shooting
@@ -3267,6 +3268,13 @@ func _read_decide(hoop: Vector2, dist_ft: float, open_ft: float, guard_behind: b
 		var mate = _read_best_pass(hoop, need_pts)
 		if mate != null and _read_pass_val > my_v and _patience_pass_ok(urg):
 			_read_pass(mate)
+
+# P13-B3: the room an off-the-dribble 2 needs on the read brain. A type key over 1 on three_chance also lowers it
+# (CPU_THREE_OPEN_FT / his three_chance, at most / STYLE_THREE_ROOM_CAP), since the roll itself caps at 1/0.9; 1.0
+# and under = today's room (every type but SHOOTER; the playstyles HIGH ALTITUDE 1.3 and THE CLOSER 1.1, x2 in
+# clutch time, move too)
+func _three_room_ft() -> float:
+	return CPU_THREE_OPEN_FT / clampf(sv("three_chance", 1.0), 1.0, STYLE_THREE_ROOM_CAP)
 
 # A jumper the chain chose. Under the bar: vetoed (read_vetoes), and maybe a teammate worth more gets it. Over the
 # bar: a teammate clearly better (Reads.pass_beats_shot()) may get it instead, else he shoots. True when he shot.

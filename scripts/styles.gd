@@ -71,27 +71,32 @@ const BOSS_KEYS := {
 # "spots" names -> player.gd SPOTS indexes (0 top, 1-2 wings, 3-4 corners, 5-6 blocks, 7-8 elbows)
 const SPOT_GROUPS := {"top": [0], "wings": [1, 2], "corners": [3, 4], "blocks": [5, 6], "elbows": [7, 8]}
 
-# the six types (plan 2.2, approved); a key left out = today's value
+# the six types (plan 2.2, approved); a key left out = today's value. P13-B3 / P13-B4 retuned (docs/qa/phase13-types.md):
+# SHOOTER three_chance 1.25 -> 1.35 (over 1 it now also lowers his 2's room, player.gd _three_room_ft()), pullup 1.4
+# -> 1.2, drive 0.7 -> 0.5, layup 1.2 -> today, kick 0.8 -> 1.4, relocate 1.6 -> 1.4 (capped at 1/0.7 anyway), new
+# selectivity 0.9; his defense help / help_side / poke / jump today, on_ball_gap 1.05 -> 0.95, closeout 0.9 -> 1.3,
+# jumper_jump 0.9 -> 1.2 (he guards shooters); POST three_chance 0.25 -> 0.4, help_side 1.3 -> 1.15, sag 1.2 -> 1.1;
+# LOCKDOWN deny 0.3 -> 0.1, poke 1.25 -> 1.15; PLAYMAKER deny 0.15 -> 0.05 (and defense.gd: no deny near the rim)
 const TYPE_TABLES := {
 	SLASHER: {"three_chance": 0.6, "pullup_chance": 0.8, "drive": 1.4, "cross_chance": 1.6, "pump_chance": 0.8,
 		"pass_chance": 0.8, "selectivity": 0.95, "usage": 1.1, "tempo": 1.2, "cut_chance": 1.6, "relocate": 0.8,
 		"spots": ["wings", "elbows"], "crash": 0.05, "leak": 0.1, "poke_chance": 1.1, "help": 0.9, "fake_bite": 1.1},
-	SHOOTER: {"three_chance": 1.25, "pullup_chance": 1.4, "drive": 0.7, "layup_chance": 1.2, "cross_chance": 0.8,
-		"pump_chance": 1.5, "pass_chance": 0.9, "kick_chance": 0.8, "lob_chance": 0.8, "usage": 1.15,
-		"cut_chance": 0.5, "relocate": 1.6, "spots": ["corners", "wings"], "poke_chance": 0.9, "help_side": 0.8,
-		"on_ball_gap": 1.05, "help": 0.8, "closeout": 0.9, "jump_chance": 0.9, "jumper_jump_chance": 0.9},
+	SHOOTER: {"three_chance": 1.35, "pullup_chance": 1.2, "drive": 0.5, "cross_chance": 0.8,
+		"pump_chance": 1.5, "pass_chance": 0.9, "kick_chance": 1.4, "lob_chance": 0.8, "selectivity": 0.9,
+		"usage": 1.15, "cut_chance": 0.5, "relocate": 1.4, "spots": ["corners", "wings"], "on_ball_gap": 0.95,
+		"closeout": 1.3, "jumper_jump_chance": 1.2},
 	PLAYMAKER: {"three_chance": 0.9, "layup_chance": 1.2, "cross_chance": 1.3, "pass_chance": 1.8,
 		"kick_chance": 1.4, "lob_chance": 1.6, "selectivity": 1.2, "usage": 0.9, "tempo": 1.15, "cut_chance": 0.8,
-		"spots": ["top", "wings"], "leak": 0.05, "poke_chance": 1.2, "on_ball_gap": 0.95, "deny": 0.15,
+		"spots": ["top", "wings"], "leak": 0.05, "poke_chance": 1.2, "on_ball_gap": 0.95, "deny": 0.05,
 		"jump_chance": 0.9},
-	POST: {"three_chance": 0.25, "pullup_chance": 0.6, "drive": 0.8, "layup_chance": 0.7, "cross_chance": 0.4,
+	POST: {"three_chance": 0.4, "pullup_chance": 0.6, "drive": 0.8, "layup_chance": 0.7, "cross_chance": 0.4,
 		"pump_chance": 1.3, "pass_chance": 0.9, "kick_chance": 1.2, "lob_chance": 0.7, "selectivity": 1.05,
 		"usage": 1.05, "tempo": 0.85, "cut_chance": 1.3, "relocate": 0.5, "spots": ["blocks", "elbows"],
-		"post_up": 0.35, "crash": 0.25, "poke_chance": 0.7, "help_side": 1.3, "on_ball_gap": 1.1, "sag": 1.2,
+		"post_up": 0.35, "crash": 0.25, "poke_chance": 0.7, "help_side": 1.15, "on_ball_gap": 1.1, "sag": 1.1,
 		"help": 1.4, "closeout": 0.8, "jump_chance": 1.25, "jumper_jump_chance": 0.9, "fake_bite": 1.1},
 	LOCKDOWN: {"three_chance": 0.85, "pullup_chance": 0.9, "drive": 0.9, "cross_chance": 0.8, "pass_chance": 1.1,
-		"selectivity": 1.15, "usage": 0.8, "cut_chance": 1.1, "crash": 0.05, "poke_chance": 1.25, "help_side": 1.1,
-		"on_ball_gap": 0.85, "sag": 0.9, "help": 1.2, "closeout": 1.3, "deny": 0.3, "jump_chance": 1.1,
+		"selectivity": 1.15, "usage": 0.8, "cut_chance": 1.1, "crash": 0.05, "poke_chance": 1.15, "help_side": 1.1,
+		"on_ball_gap": 0.85, "sag": 0.9, "help": 1.2, "closeout": 1.3, "deny": 0.1, "jump_chance": 1.1,
 		"jumper_jump_chance": 1.2, "fake_bite": 0.8},
 	ALL_AROUND: {},
 }
@@ -397,7 +402,7 @@ static func self_test() -> String:
 		if value(nobody, "three_chance", 0.9) != 0.9 or value(nobody, "crash", 0.15) != 0.15:
 			return "value() of '%s' is not the base" % nobody
 	# the lookups
-	if value("ht_g1", "three_chance", 0.9) != 0.9 * 1.25 or value("ny_boss", "clutch", 0.0) != 1.0 \
+	if value("ht_g1", "three_chance", 0.9) != 0.9 * 1.35 or value("ny_boss", "clutch", 0.0) != 1.0 \
 			or value("chi_boss", "rim_anchor", 0.0) != 10.0 or amount("den_boss", "post_up") != 0.0:
 		return "value() / amount() read the wrong numbers"
 	if spots("ht_g1") != [3, 4, 1, 2] or spots("ht_boss") != [7, 8]:

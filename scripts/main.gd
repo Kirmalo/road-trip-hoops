@@ -1866,6 +1866,8 @@ func do_pass(from_p, to_p) -> void:
 	_pass_from = from_p   # P11-22 extra_pass
 	_pass_t = rules.play_time
 	stat("passes")
+	if not from_p.ai_legacy:
+		stat("passes_t%d" % from_p.team)   # P13-B4: per team (count only; none on the legacy brain, so it prints as today)
 	if from_p.team == HUMAN_TEAM and (CONTROL_FOLLOWS_CATCH or from_p == human_player):
 		human_player = to_p
 

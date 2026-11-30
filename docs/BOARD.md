@@ -232,14 +232,30 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   type's (1.41-1.50 v ALL-AROUND 1.25). Natural, 100 games: RED 57% (baseline 45%, 1.8 SE), shots 55.8, FG 56.5%,
   interceptions 0.44. Proposed numbers in the doc's part 4 (styles.gd SHOOTER / POST / LOCKDOWN / PLAYMAKER, one
   player.gd line); none applied.
-- **P13-B3** | TODO | SHOOTER's x keys capped by the roll | gameplay A | `scripts/player.gd`, `scripts/styles.gd` |
+- **P13-B3** | REVIEW | SHOOTER's x keys capped by the roll | gameplay A | `scripts/player.gd`, `scripts/styles.gd` |
   `three_chance` 0.9 x 1.25 and `relocate` 0.7 x 1.6 pass 1.0, so the table adds at most x1.11 / x1.43. Measured:
   SHOOTER 29.8% of shots beyond the arc (plan: over 40%) v ALL-AROUND 30.6%; drifts x1.42. Fix proposal in
   `docs/qa/phase13-types.md` part 2 (a) | P13-13
-- **P13-B4** | TODO | `deny` leaks alley-oops, gains no pick-offs | gameplay A / qa | `scripts/styles.gd` (or
+  Note: player.gd `_three_room_ft()`: on the read brain the off-the-dribble 2 needs `CPU_THREE_OPEN_FT` / his
+  `three_chance` (clamped 1..`STYLE_THREE_ROOM_CAP` 1.5) of room, so a key over 1 still bites (moves SHOOTER and the
+  playstyles HIGH ALTITUDE 1.3 / THE CLOSER 1.1, x2 in clutch; legacy untouched). styles.gd SHOOTER: three_chance
+  1.35 (room 2.22 ft; 1.5 = 2.0 ft shot over a set man: 46% threes at 34% and 35% wins), pullup 1.2, drive 0.5,
+  layup today, kick 1.4, relocate 1.4, selectivity 0.9; defense help / help_side / poke / jump today, on_ball_gap 0.95,
+  closeout 1.3, jumper_jump 1.2 (the plan's weak-defender SHOOTER lost about 1.5 points a game on D: owner check).
+  POST three_chance 0.4, help_side 1.15, sag 1.1. 120 games a type, Hard, BLUE x3 v the Bridge Runners: ALL-AROUND
+  50.8, SLASHER 50.0, SHOOTER 48.3 (38.8% of shots beyond the arc, 11.3 a game), PLAYMAKER 53.3, POST 50.8, LOCKDOWN
+  51.7 (SE 4.6). Natural 60: RED 43.3%
+- **P13-B4** | REVIEW | `deny` leaks alley-oops, gains no pick-offs | gameplay A / qa | `scripts/styles.gd` (or
   `scripts/defense.gd` `_deny()`) | RED alley-oops 5.60 (LOCKDOWN, deny 0.3) / 4.68 (PLAYMAKER, 0.15) / 3.54 (none);
   BLUE pick-offs 0.23 / 0.20 / 0.24. Proposal: deny 0.1 / 0.05 with LOCKDOWN `poke_chance` 1.15, or no deny on a man
   near the rim or cutting (doc part 2 (b)) | P13-13
+  Note: both: deny LOCKDOWN 0.1 / PLAYMAKER 0.05, LOCKDOWN poke 1.15, and defense.gd `_deny()` skips a man inside
+  `STYLE_DENY_RIM_FT` 14 of the rim or on a cut (`alley_cut`). 120 games: RED alley-oops 4.09 (LOCKDOWN) / 4.18
+  (PLAYMAKER) / 3.64 (ALL-AROUND), RED dunks 11.85 / 10.73 / 10.87. Deny still gains no pick-offs (BLUE 0.18 / 0.22 v
+  0.30): a pick-off needs the defender within 20 px of the ball's path, which a 6 ft lean rarely gives. Counters (count
+  only, none on the legacy brain): `passes_t<team>` (main.do_pass()), `intercepts_t<team>` and `pick_tries_t<team>`
+  (the picker's team, ball.gd `_pick_count()`, both pick-off rolls). Seeded `--ai-legacy both` (autoplay x2,
+  humantest, `--challenge lg_steeple`) byte for byte with 2a5844f
 
 **Owner check 1 (feel)** after wave 5: a preview build; smarter CPU, bosses that feel different. Before any retune.
 

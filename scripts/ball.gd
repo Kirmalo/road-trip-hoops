@@ -355,12 +355,14 @@ func update(delta: float) -> void:
 					continue
 				if p.position.distance_to(position) < 20.0 and passer.position.distance_to(position) > 60.0:
 					intercept_checked[p] = true
+					_pick_count(p, "pick_tries_t")
 					var pick_roll: float = game.rng.randf()
 					var pm: float = _pick_mult()   # P10-17 no_look: x NO_LOOK_PICK_MULT, x1.0 for everyone else
 					if pick_roll < PICK_CHANCE * (OUTLET_PICK_MULT if outlet else 1.0) * pm:
 						_no_look_log(p, pm, true, false)
 						game.show_message("PICKED OFF!")
 						game.stat("intercepts")
+						_pick_count(p, "intercepts_t")
 						hold(p)
 						return
 					_no_look_log(p, pm, false, pick_roll < PICK_CHANCE * (OUTLET_PICK_MULT if outlet else 1.0))
@@ -513,12 +515,14 @@ func _update_lob(delta: float) -> void:
 				continue
 			if p.position.distance_to(position) < 20.0 and passer.position.distance_to(position) > 60.0:
 				intercept_checked[p] = true
+				_pick_count(p, "pick_tries_t")
 				var lob_roll: float = game.rng.randf()
 				var lpm: float = _pick_mult()   # P10-17 no_look (his lobs too)
 				_no_look_log(p, lpm, lob_roll < PICK_CHANCE * lpm, lob_roll >= PICK_CHANCE * lpm and lob_roll < PICK_CHANCE)
 				if lob_roll < PICK_CHANCE * lpm:
 					game.show_message("PICKED OFF!")
 					game.stat("intercepts")
+					_pick_count(p, "intercepts_t")
 					game.stat("alleyoop_picks")
 					hold(p)
 					return
@@ -560,6 +564,12 @@ func _poker_of(h):
 			best_cd = o.steal_cooldown
 			best = o
 	return best
+
+# P13-B4: a pick-off try / pick-off counted for the picker's team (count only, no roll; none for a legacy picker, so
+# --ai-legacy both prints as today)
+func _pick_count(picker, key: String) -> void:
+	if picker != null and not picker.ai_legacy:
+		game.stat("%s%d" % [key, picker.team])
 
 # the passer's interception multiplier (P10-17 no_look; 1.0 for everyone else, and for a passer without pick_mult())
 func _pick_mult() -> float:
