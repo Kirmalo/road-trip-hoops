@@ -262,6 +262,13 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
 ### Wave 6 (after check 1)
 - **P13-14** | TODO | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
   `docs/qa/phase13-levels.md` | both measures of plan 6.2 per level | check 1
+  First pass before the preview, measured but not applied (`docs/qa/phase13-quick-retune.md`, 580 games on dad1640):
+  stand-in human (`--ai-legacy 0`) Hard RED about 60% in every cell (pooled 251/420, SE 2.4), Normal 38.3%, Easy
+  30.0%, LEGEND 77.5% (40 games). No numbers-only change moves Hard: read_strength 0.85 on every reader, the P13-09
+  reads constants, and (scratch, RED only) read_strength 0.85 / 0.70 / 0.5 + help_react 0.2 and shot_quality x0.97
+  all landed at 55-68%, inside the noise. Hard has no `LEVELS` row (`_level_value()` returns Hard's value), and
+  `--ratingtest` pins Hard to the full read, so a Hard knob needs a lead call (proposal in the report). No gameplay
+  change committed.
 - **P13-15** | TODO | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
 - **P13-16** | TODO | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
