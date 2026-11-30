@@ -122,7 +122,9 @@ const Reads = preload("res://scripts/reads.gd")
 # deny, closeout (READ_CLOSEOUT_START_FT / BRAKE_FT), poke_chance, help (the helper pick), jump_chance,
 # jumper_jump_chance, fake_bite; the man threat's long_lean is the man's three_chance (player.type_mult()) ----
 const STYLE_DENY_FT := 6.0           # deny: the lane point this far from his man toward the ball (at most half way) ...
-                                     # ... his target leans to it by his deny amount (0.15 / 0.3)
+                                     # ... his target leans to it by his deny amount (styles.gd)
+const STYLE_DENY_RIM_FT := 14.0      # P13-B4: no deny while his man is this close to the rim or cutting (alley_cut):
+                                     # the lean opened the lob behind him (alley-oops) and picked off nothing there
 const POST_SHIELD_POKE_MULT := 0.5   # poke chance x this on a handler backing his man down (player.post_t, post_up)
 # ---- P13-12 boss playstyles on defense (docs/ai-plan.md part 3; amounts from styles.gd through player.bk(): a CPU
 # defender on the read brain whose table sets the key, 0 = off = today). press: how far into the other team's
@@ -286,11 +288,14 @@ func _read_moves(delta: float, man, hoop: Vector2) -> void:
 	p.cpu_turbo_want = p.position.distance_to(spot2) > READ_ROLE_SPRINT_FT * FT
 
 # P13-10 deny: a defender whose type denies (an "=" amount) leans his spot toward his man's passing lane, the point
-# STYLE_DENY_FT from his man toward the ball (more pick-offs, more room to cut behind him); frames counted
+# STYLE_DENY_FT from his man toward the ball; only on the perimeter (P13-B4: not with his man inside STYLE_DENY_RIM_FT
+# of the rim or cutting); frames counted
 func _deny(man, ball_pos: Vector2) -> void:
 	var dn: float = p.sv("deny", 0.0)
 	if dn <= 0.0:
 		return
+	if man.alley_cut or man.position.distance_to(game.attack_hoop(man.team)) < STYLE_DENY_RIM_FT * game.FT:
+		return   # P13-B4: in close or on a cut he stays between his man and the rim
 	var to_ball: Vector2 = ball_pos - man.position
 	if to_ball.length() < 1.0:
 		return
