@@ -188,8 +188,24 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   f756f84. 5-6 games per boss (Hard): every key fires; `patience` almost never bites (0.2 holds a game: the bar at
   selectivity 1.3 already holds him), owner/lead to confirm. Self tests OK; `--ai-cost` 21.3-21.7 us/frame (f756f84
   22.0-22.1, same games/seeds).
-- **P13-13** | TODO | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
+- **P13-13** | REVIEW | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
   type, none over 55%), rebounds, interceptions | P13-10 merged
+  REVIEW (278b1f5, 1,300 games, 0 errors, 0 shot clock, both humantests OK): BLUE x3 of a type v today's RED, Hard,
+  200 each: ALL-AROUND 55.5, SLASHER 48.0, SHOOTER 40.0, PLAYMAKER 54.0, POST 40.5, LOCKDOWN 55.0 (SE 3.5). None over
+  55%, but SHOOTER and POST are about 15 points weaker (3 SE). Shot maps differ for 4 types; SHOOTER's is ALL-AROUND's
+  (29.8% threes, P13-B1). (a) SHOOTER's 2s: same count (8.3 v 8.8 a game, 1.6 SE), because `three_chance` caps at the
+  roll. (b) LOCKDOWN: +2.2 RED dunks are real (7 SE), almost all alley-oops from `deny` (P13-B2); its fouls are every
+  type's (1.41-1.50 v ALL-AROUND 1.25). Natural, 100 games: RED 57% (baseline 45%, 1.8 SE), shots 55.8, FG 56.5%,
+  interceptions 0.44. Proposed numbers in the doc's part 4 (styles.gd SHOOTER / POST / LOCKDOWN / PLAYMAKER, one
+  player.gd line); none applied.
+- **P13-B1** | TODO | SHOOTER's x keys capped by the roll | gameplay A | `scripts/player.gd`, `scripts/styles.gd` |
+  `three_chance` 0.9 x 1.25 and `relocate` 0.7 x 1.6 pass 1.0, so the table adds at most x1.11 / x1.43. Measured:
+  SHOOTER 29.8% of shots beyond the arc (plan: over 40%) v ALL-AROUND 30.6%; drifts x1.42. Fix proposal in
+  `docs/qa/phase13-types.md` part 2 (a) | P13-13
+- **P13-B2** | TODO | `deny` leaks alley-oops, gains no pick-offs | gameplay A / qa | `scripts/styles.gd` (or
+  `scripts/defense.gd` `_deny()`) | RED alley-oops 5.60 (LOCKDOWN, deny 0.3) / 4.68 (PLAYMAKER, 0.15) / 3.54 (none);
+  BLUE pick-offs 0.23 / 0.20 / 0.24. Proposal: deny 0.1 / 0.05 with LOCKDOWN `poke_chance` 1.15, or no deny on a man
+  near the rim or cutting (doc part 2 (b)) | P13-13
 
 **Owner check 1 (feel)** after wave 5: a preview build; smarter CPU, bosses that feel different. Before any retune.
 
