@@ -269,6 +269,12 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   all landed at 55-68%, inside the noise. Hard has no `LEVELS` row (`_level_value()` returns Hard's value), and
   `--ratingtest` pins Hard to the full read, so a Hard knob needs a lead call (proposal in the report). No gameplay
   change committed.
+  First pass applied (report section 7): `difficulty.gd` `READ_HARD`, the read brain's Hard row (HARD and LEGEND;
+  Phase 3 keys at about 0.45 of Normal's step; reads stay full), and `READ_EASY` on top of Easy's `LEVELS` (read
+  brain only, so legacy Easy stays Phase 12). Legacy path untouched: seeded `--ai-legacy both` identical to 77e0990
+  on Hard, Easy and LEGEND. `--ratingtest` guard relaxed (prints both rows). Stand-in human: Hard 47.5% (80 games),
+  LEGEND 60.0% (60), Normal 33.3% (60, no change), Easy row interpolated between 15.0% and 33.3% cells (not measured
+  itself). Still to do: 200+ games per level, both measures.
 - **P13-15** | TODO | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
 - **P13-16** | TODO | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),

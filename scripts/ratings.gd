@@ -212,34 +212,63 @@ static func self_test() -> bool:
 	print("RATINGTEST %s" % ("OK" if ok else "FAILED"))
 	return ok
 
-# P13-08: prints read_strength and help_react on every level (difficulty.gd, loaded at run time: it preloads this
-# script). Hard and LEGEND must be today's reads exactly (1.0 and 0 s); Normal and Easy weaker, never stronger, and
-# Easy at least as weak as Normal.
+# P13-08: prints read_strength and help_react on every level as the read brain plays them (difficulty.gd, loaded at
+# run time: it preloads this script). P13-14: Hard and LEGEND play the same read row (READ_HARD), reads at most the
+# full read (read_strength <= 1.0, help_react >= 0); Normal no stronger than Hard, Easy no stronger than Normal. Each
+# READ_HARD key is printed and must sit between plain Hard and Normal (the same way, never past Normal's step);
+# each READ_EASY key only takes Easy further its own way.
 static func _level_keys_test() -> bool:
 	if not ResourceLoader.exists(DIFFICULTY_PATH):
 		return false
 	var d: GDScript = load(DIFFICULTY_PATH) as GDScript
-	if d == null or not d.has_method("level_value"):
+	if d == null or not d.has_method("read_level_value"):
 		return false
 	var ok := true
 	var rs: Array = []
 	var hr: Array = []
-	var names: Array = d.get_script_constant_map().get("NAMES", [])
+	var consts: Dictionary = d.get_script_constant_map()
+	var names: Array = consts.get("NAMES", [])
 	for lv in names.size():
-		var r: float = float(d.call("level_value", lv, "read_strength", READ_STRENGTH_FULL))
-		var h: float = float(d.call("level_value", lv, "help_react", HELP_REACT_NONE))
+		var r: float = float(d.call("read_level_value", lv, "read_strength", READ_STRENGTH_FULL))
+		var h: float = float(d.call("read_level_value", lv, "help_react", HELP_REACT_NONE))
 		rs.append(r)
 		hr.append(h)
 		print("RATINGTEST level %-7s read_strength %.2f  help_react +%.2f s" % [str(names[lv]), r, h])
 		if r < 0.0 or r > READ_STRENGTH_FULL or h < HELP_REACT_NONE:
 			ok = false
 	if rs.size() == 4:
-		if rs[2] != READ_STRENGTH_FULL or rs[3] != READ_STRENGTH_FULL or hr[2] != HELP_REACT_NONE or hr[3] != HELP_REACT_NONE:
-			ok = false   # Hard and LEGEND play today's reads
+		if rs[2] != rs[3] or hr[2] != hr[3]:
+			ok = false   # LEGEND plays the Hard reads
+		if rs[1] > rs[2] or hr[1] < hr[2]:
+			ok = false   # Normal reads no better than Hard
 		if rs[0] > rs[1] or hr[0] < hr[1]:
 			ok = false   # Easy reads no better than Normal
 	else:
 		ok = false
+	var row: Dictionary = consts.get("READ_HARD", {})
+	var parts: Array = []
+	for k in row:
+		var rule: Array = row[k]
+		var base: float = 0.0 if String(rule[0]) == "add" else 1.0
+		var hv: float = float(d.call("read_level_value", 2, str(k), base))
+		var gv: float = float(d.call("read_level_value", 3, str(k), base))
+		var nv: float = float(d.call("read_level_value", 1, str(k), base))
+		parts.append("%s %s%.3f" % [k, "+" if base == 0.0 else "x", hv])
+		if gv != hv or (hv - base) * (nv - base) < 0.0 or absf(hv - base) > absf(nv - base) + 0.000001:
+			ok = false
+	print("RATINGTEST read row hard/legend: %s" % (", ".join(parts) if parts.size() > 0 else "(none)"))
+	# READ_EASY: Easy on the read brain, on top of its LEVELS row, only ever further the same way (weaker)
+	var erow: Dictionary = consts.get("READ_EASY", {})
+	var eparts: Array = []
+	for k in erow:
+		var erule: Array = erow[k]
+		var ebase: float = 0.0 if String(erule[0]) == "add" else 1.0
+		var ev: float = float(d.call("read_level_value", 0, str(k), ebase))
+		var lv0: float = float(d.call("level_value", 0, str(k), ebase))
+		eparts.append("%s %s%.3f" % [k, "+" if ebase == 0.0 else "x", ev])
+		if (lv0 - ebase) * (ev - lv0) < 0.0 or absf(ev - ebase) < absf(lv0 - ebase):
+			ok = false
+	print("RATINGTEST read row easy: %s" % (", ".join(eparts) if eparts.size() > 0 else "(none)"))
 	return ok
 
 static func _consts(path: String) -> Dictionary:

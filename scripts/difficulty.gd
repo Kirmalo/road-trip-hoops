@@ -121,6 +121,41 @@ const LEVELS := {
 	},
 }
 
+# P13-14 (owner: "a quick first-pass retune that brings Hard back near today's strength"): the read brain's Hard row.
+# With every CPU slot reading, Hard RED beat a stand-in human (--ai-legacy 0) about 60% of games (today's Hard about
+# 50%, docs/qa/phase13-quick-retune.md). READ_HARD is applied to Hard's own values on the read brain only, for HARD and
+# LEGEND (LEGEND keeps its edge, rating_bonus()); the legacy brain never sees it (--ai-legacy both = Phase 12 byte for
+# byte), and Normal / Easy (LEVELS) still act on the plain Hard value. Same [mode, amount] rules as LEVELS. The read
+# keys stay full on Hard (read_strength 1.0, help_react +0): they barely move the result; the Phase 3 keys do.
+# Tuned (P13-14, 80 games each, --ai-legacy 0): about 0.6 of Normal's step played 35% (too soft), about 0.4 of it
+# 56%, this row (about 0.45) 47.5%.
+const READ_HARD := {
+	"shot_quality_min": ["mul", 0.965],  # jumpers a touch off (Normal 0.94)
+	"shot_quality_max": ["mul", 0.965],
+	"cross_react_min": ["add", 0.025],   # a hair slower on a crossover (Normal +0.04; beaten ~48% vs 35%)
+	"cross_react_max": ["add", 0.025],
+	"jump_react_min": ["add", 0.025],    # block jumps a hair late (Normal +0.04)
+	"jump_react_max": ["add", 0.025],
+	"jump_chance": ["mul", 0.94],        # Normal 0.9
+	"jumper_jump_chance": ["mul", 0.94],
+	"lob_jump_chance": ["mul", 0.94],
+	"poke_chance": ["mul", 0.94],
+	"poke_on_time": ["mul", 0.86],       # Normal 0.75
+	"fake_bite": ["mul", 1.22],          # Normal 1.4
+	"help_side": ["mul", 0.86],          # Normal 0.75
+}
+
+# P13-14: Easy on the read brain, on top of its LEVELS row (which the legacy brain reads too, so it stays as it was
+# and --ai-legacy both on Easy stays Phase 12). With the Hard row in, Easy played 31.8% against the stand-in, next to
+# Normal's 33.3% (today's Easy about 23%). Bracketed (P13-14, 60 games each): shot x0.95 / poke_on_time x0.85 /
+# help_side x0.8 played 15.0%, x0.975 / 0.92 / 0.9 played 33.3%; this row is between them (not measured on its own).
+const READ_EASY := {
+	"shot_quality_min": ["mul", 0.96],   # with LEVELS' 0.83: about 0.80 of Hard
+	"shot_quality_max": ["mul", 0.96],
+	"poke_on_time": ["mul", 0.88],       # with 0.55: about 0.48
+	"help_side": ["mul", 0.85],          # with 0.5: about 0.43
+}
+
 static var level := HARD              # survives reload_current_scene(); the saved / chosen level
 static var _inited := false
 
@@ -155,7 +190,7 @@ static func value(team: int, key: String, hard_value: float, legacy: int = BRAIN
 		return v
 	var w: float = hard_value
 	if team == CPU_TEAM:
-		w = _level_value(effective_level(), key, hard_value)
+		w = _read_level_value(effective_level(), key, hard_value)
 	return w * Ratings.lean_mult(team_style(team), key)
 
 # value() for one player (anything with `team` and `ai_legacy`, player.gd): his own brain, so a legacy slot in a
@@ -179,9 +214,30 @@ static func team_legacy(team: int) -> bool:
 		_team_legacy = out
 	return team >= 0 and team < _team_legacy.size() and bool(_team_legacy[team])
 
-# a level's value for key (any team, no style): --ratingtest prints the P13-08 keys with it
+# a level's value for key on the legacy brain (any team, no style; Hard and LEGEND: the Hard value)
 static func level_value(lv: int, key: String, hard_value: float) -> float:
 	return _level_value(lv, key, hard_value)
+
+# the read brain's value for a level (P13-14): READ_HARD on HARD and LEGEND, else the LEVELS rule (_level_value()),
+# Easy with READ_EASY on top; --ratingtest prints the read keys and both rows with it
+static func read_level_value(lv: int, key: String, hard_value: float) -> float:
+	return _read_level_value(lv, key, hard_value)
+
+static func _read_level_value(lv: int, key: String, hard_value: float) -> float:
+	if lv == HARD or lv == LEGEND:
+		return _apply_rule(READ_HARD, key, hard_value)
+	if lv == EASY:
+		return _apply_rule(READ_EASY, key, _level_value(lv, key, hard_value))
+	return _level_value(lv, key, hard_value)
+
+static func _apply_rule(table: Dictionary, key: String, hard_value: float) -> float:
+	if not table.has(key):
+		return hard_value
+	var rule: Array = table[key]
+	var amount: float = float(rule[1])
+	if String(rule[0]) == "add":
+		return hard_value + amount
+	return hard_value * amount
 
 static func _level_value(lv: int, key: String, hard_value: float) -> float:
 	if lv == HARD or lv == LEGEND:   # LEGEND plays the Hard values; its edge is rating_bonus()

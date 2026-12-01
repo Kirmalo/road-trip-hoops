@@ -105,3 +105,81 @@ cells used a scratch patch of `_level_value()` (LEGEND maps to HARD, then the ta
 | `--humantest --no-countdown` (Hard) | FINAL 21-16, 7:10, `HUMANTEST steals timed 14/15`, blocks timed 3/5, exit 0 |
 | `--ai-legacy both` byte for byte | not needed: nothing in `scripts/` changed |
 | Screenshots | not taken: nothing visual changed |
+
+## 7. P13-14 first pass applied: the read brain's Hard row (and an Easy nudge)
+
+**Gameplay change, read brain only.** Section 4's proposal, measured and tuned. Built on `77e0990`.
+
+### What changed
+
+- `scripts/difficulty.gd`: a new `READ_HARD` row. `value()`'s read branch now asks `_read_level_value()`: on HARD
+  and LEGEND it applies `READ_HARD` to the Hard value (LEGEND keeps its `rating_bonus()` edge on top). Normal still
+  reads its `LEVELS` row unchanged. The legacy branch still calls `_level_value()`, which is unchanged, so the legacy
+  brain never sees either new row. `read_level_value()` is public for `--ratingtest`.
+- `READ_HARD` (Phase 3 keys only; read_strength stays 1.0 and help_react stays +0 on Hard):
+  shot_quality_min / _max x0.965, cross_react_min / _max +0.025, jump_react_min / _max +0.025, jump_chance /
+  jumper_jump_chance / lob_jump_chance / poke_chance x0.94, poke_on_time x0.86, fake_bite x1.22, help_side x0.86.
+  That is about 0.45 of Normal's step.
+- `READ_EASY` (read brain, on top of Easy's `LEVELS` row): shot_quality_min / _max x0.96, poke_on_time x0.88,
+  help_side x0.85.
+  **Not a `LEVELS` change, unlike the brief.** Easy's `LEVELS` row is also read by the legacy brain, so a `LEVELS`
+  number would have changed `--ai-legacy both --difficulty easy` from Phase 12. A read-only row keeps legacy Easy byte
+  for byte (checked below). Lead: say if you'd rather have it in `LEVELS`.
+- `scripts/ratings.gd` `_level_keys_test()`: the guard is relaxed and now reads `read_level_value()`. It still checks
+  read_strength and help_react on every level: each within the full read; LEGEND equal to Hard; Normal no stronger
+  than Hard; Easy no stronger than Normal. It prints the Hard / LEGEND row. Every `READ_HARD` key must sit between
+  plain Hard and Normal, and LEGEND must match Hard. It prints the Easy row, and each `READ_EASY` key may only take
+  Easy further the way its `LEVELS` rule already goes.
+
+### Results (stand-in human, same setup as section 1, half the games with each team order)
+
+| Cell | Row | Games | RED won (SE) | Kings BLUE / Runners BLUE | Shots | FG% | Length | Loser | Fouls | OOB | Int | OREB | FG BLUE / RED |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hard v1 | the report's start (x0.97, +0.02, x0.95, x0.88, x1.2, x0.88) | 80 | 56.2% (5.5) | 62.5 / 50.0 | 56.0 | 53.6 | 9.5 | 15.2 | 2.6 | 1.1 | 0.8 | 26.2% | 50.8 / 55.0 |
+| Hard v2 | x0.96, +0.03, x0.93, x0.84, x1.25, x0.84 | 80 | 35.0% (5.3) | 37.5 / 32.5 | 56.0 | 55.3 | 9.6 | 16.2 | 2.7 | 1.0 | 0.8 | 27.5% | 55.9 / 53.1 |
+| **Hard v3 (committed)** | x0.965, +0.025, x0.94, x0.86, x1.22, x0.86 | 80 | **47.5% (5.6)** | 55.0 / 40.0 | 56.5 | 54.4 | 9.5 | 15.8 | 2.6 | 1.1 | 0.7 | 27.0% | 52.5 / 54.6 |
+| **LEGEND** (`--stars 72`) | v3 | 60 | **60.0% (6.3)** | 70.0 / 50.0 | 57.4 | 54.1 | 9.6 | 16.2 | 2.7 | 1.1 | 0.7 | 26.4% | 51.7 / 55.4 |
+| **Normal** | unchanged | 60 | **33.3% (6.1)** | 26.7 / 40.0 | 56.7 | 54.9 | 9.6 | 16.5 | 2.7 | 1.1 | 0.7 | 25.9% | 54.4 / 53.7 |
+| Easy, no READ_EASY | unchanged | 44 (*) | 31.8% (7.0) | | 56.3 | 53.6 | 9.4 | 15.6 | 2.7 | 1.0 | 0.8 | 24.4% | 55.1 / 51.0 |
+| Easy e4 | READ_EASY x0.95 / x0.85 / x0.8 | 60 | 15.0% (4.6) | 13.3 / 16.7 | 54.6 | 56.5 | 9.2 | 15.7 | 2.6 | 0.9 | 0.8 | 26.7% | 60.0 / 51.5 |
+| Easy e5 | READ_EASY x0.975 / x0.92 / x0.9 | 60 | 33.3% (6.1) | 40.0 / 26.7 | 54.6 | 56.7 | 9.2 | 15.8 | 2.7 | 0.9 | 0.6 | 26.0% | 58.3 / 53.1 |
+| **Easy (committed)** | READ_EASY x0.96 / x0.88 / x0.85 | - | **not measured** (between e4 and e5) | | | | | | | | | | |
+
+(*) A container restart cut that cell at 44 of 60 games. The two half-run games were dropped.
+
+Targets (Phase 12 baseline): Easy 22.7, Normal 35.3, Hard 45.3 (brief: about 50, accept 46-54), LEGEND 66.7.
+
+- **Hard: 47.5%, inside 46-54**, down from about 60% (pooled 420 games before). The response is steep and noisy: a
+  small step from v1 to v2 moved RED 21 points. The three Hard cells fall in order of the row's size. A straight-line
+  fit through v1 and v2 put 50% at about 0.35 of the way, and v3 landed there.
+- **LEGEND: 60.0%** (was 77.5% on 40 games). That is 1.1 SE under the 66.7 target. LEGEND shares the row, so it came
+  down with Hard. The coordinator says it is fine for the preview.
+- **Normal: 33.3%**, on target (35.3) with no change. The Hard - Normal gap is about 14 points (today 10).
+- **Easy:** without a nudge it sat at Normal's level (31.8 vs 33.3). The two bracketing cells came in at 15.0% and
+  33.3%. They are 18 points apart for a small change, which is mostly noise at 60 games (each cell is 1.7 SE from 23).
+  The committed row is their midpoint and is **not measured on its own**. Expect about 20-28%.
+- Stats are in the bands in every cell: shots 55-57, FG 54-57%, 9.2-9.6 min, loser about 16, fouls about 2.7, OOB
+  about 1, OREB 24-28%, interceptions under 1, shot clock 0. 0 `SCRIPT ERROR`. Every game ended `FINAL` with exit 0.
+
+### Checks on the committed code
+
+| Check | Result |
+|---|---|
+| Import | exit 0, no errors |
+| `--readtest` | READTEST OK |
+| `--styletest` | STYLETEST OK (and READTEST OK) |
+| `--ratingtest` | RATINGTEST OK; Easy 0.50 / +0.40, Normal 0.75 / +0.20, Hard and LEGEND 1.00 / +0; the Hard / LEGEND row and the Easy row (shot_quality x0.797, poke_on_time x0.484, help_side x0.425) printed |
+| `--twisttest` | TWISTTEST OK |
+| `--humantest --no-countdown` (Hard) | FINAL 18-21, 9:22, 67 shots / 35 makes, `HUMANTEST steals timed 17/19`, blocks timed 2/4, exit 0 |
+| `--autoplay --no-countdown` (Hard, all read) | FINAL 21-17, 9:59, 60 shots at 50%, 5 fouls, 0 OOB, OREB 33%, exit 0 |
+| `--ai-legacy both`, seeded, vs `77e0990` | **identical** whole output: seed 11 Hard (21-18, 9:30), seed 4242 Hard Runners BLUE (21-15, 8:36), seed 11 Easy (21-15, 6:45), seed 11 LEGEND `--stars 72` (20-21, 11:00). The same seed on the read brain (no `--ai-legacy`) differs, as it should (21-5 vs the base), so the row is live |
+
+The seeded runs used a scratch `HOOPS_SEED` read in `main.gd`, in both project copies only. It was never committed.
+Each Godot run used its own copy and `XDG_DATA_HOME`, with at most 2 at once, and the copies were deleted afterwards.
+
+### Left for P13-14 proper
+
+- 200+ games per level (plan 6.2), in both measures. The 60-80 game cells here cannot resolve 5 points.
+- Measure the Easy row on its own (it is interpolated).
+- LEGEND at 60%: if 200 games confirm it under 67, raise `LEGEND_BONUS` or give LEGEND a lighter row of its own.
+- The Hard - Normal gap is now about 14 (today 10). Normal could come up a little once Hard is settled.
