@@ -258,6 +258,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   humantest, `--challenge lg_steeple`) byte for byte with 2a5844f
 
 **Owner check 1 (feel)** after wave 5: a preview build; smarter CPU, bosses that feel different. Before any retune.
+  Done: the owner played the preview (70b6a45) and likes it as it is; go on from there (VISION "Phase 13 owner check 1").
 
 ### Wave 6 (after check 1)
 - **P13-14** | TODO | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
