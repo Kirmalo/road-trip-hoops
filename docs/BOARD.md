@@ -295,8 +295,15 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   the full read), not the ramp. Proposal: `STAGE_AVG` unchanged (no file in `scripts/` changed). Era teams (Hard):
   the Present 50.8% vs the crews (was 61.7, -1.7 SE), the Grandfathers 58.8% on OLD GYM (was 37.5, +2.8 SE); no
   STAGE_AVG lever, proposal: leave them (both nearer even). Rerun the cells after P13-14 lands.
-- **P13-16** | TODO | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
+- **P13-16** | REVIEW | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
   `docs/qa/phase13-challenges.md` | rates near the baseline; changes as proposals | check 1
+  Note: report only, nothing in `scripts/` changed; on a5da216's level values (P13-14's first-pass `READ_HARD`). 1,168
+  games, expected crew, 13 a cell, all clean (0 errors, 0 shot clock; interceptions 0.27 a game). Normal holds: 54.8%
+  pooled over 24 challenges vs 51.6 (Ch1 56.6, Ch2 51.9, Ch3 58.2, Ch4 52.6). Hard easier: 49.0 vs 40.3, finales
+  55.8 vs 37; a no-`READ_HARD` scratch copy reads 43.1 / 41.7, so most of it is the level row (lead / P13-14 call;
+  Ch2 Hard stays about 56 without it). Lockbox 11% and Switch 15% hold; Firewall moved to 35% (26 games). Proposals:
+  Firewall `min` 4 -> 5 (14.3% on 42 games, exact re-judge), present `challenge_avg` 72 -> 74 (Ch3 N 58 -> 50, H 50
+  -> 46). Tried, not proposed: next 75, every `finale_stage_avg` +3 (no effect). `--legendtest` OK
 
 **Owner check 2 (numbers)** after wave 6: the owner takes or refuses each retune change.
 
