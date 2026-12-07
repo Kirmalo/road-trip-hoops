@@ -323,8 +323,21 @@ Done: every change taken (VISION "Phase 13 owner check 2 (numbers)"); applied by
 ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun the Legends and ramp cells on it.
 
 ### Wave 7
-- **P13-17** | TODO | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on
+- **P13-17** | REVIEW | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on
   every level; legacy byte for byte | check 2
+  REVIEW (on `d58f5b2`): `--trip-test --target 3` TRIP END on easy / normal / hard / legend `--stars 72`, stop after
+  chicago + resume, `--legends-unlock-all --stars 48` (four-era drafts); `--legends-test` normal, hard (84/84, complete)
+  and `--legends-test-four`; triptest-data + load, backtest (x2), titletest (x2), startest, cosmetictest, legendtest,
+  viewtest, twisttest, ratingtest, readtest, styletest all OK; 0 script errors. Legends Hard reads plain Hard (probe: 0
+  of 13 keys off outside the read row; seeded guard-off copy plays another game). Phase 12 saves: P12-27's files
+  rebuilt in `b6e087f` byte for byte, `check_fixtures_v6_p12` / `v5` OK, the probe line for line the same in both builds,
+  Phase 13 writes only `serial` differently, play-on TRIP END. `--ai-legacy both` seeded = `b6e087f` on easy, normal,
+  hard, legend (+ seed 4242). 10 Hard autoplay: 54.3 shots, 57%, 9:38, fouls 2.4, OOB 1.1, OREB 25%, int 1.0 (as
+  P13-09). `--anim-test` passes in 4 sheet groups only: P13-B5.
+- **P13-B5** | TODO | `--anim-test` on all 352 sheets reaches 12.5 GB and is killed by a ~12.6 GB container limit
+  (`_painted` / `_images` in `scripts/anim_test.gd` keep every sheet's pages to the end; clear them per sheet in
+  `_check_set()`); workaround `--anim-sheet` groups | gameplay C / tools | `scripts/anim_test.gd` |
+  `docs/qa/phase13-saves.md` 7
 - **P13-18** | TODO | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
   tag, 1280 x 720 and wide | P13-06
 - **P13-19** | TODO | Docs | coordinator | `CLAUDE.md`, `docs/VISION.md` rows | Phase 13 layout and flags | check 2
