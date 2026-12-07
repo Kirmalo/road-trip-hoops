@@ -334,10 +334,13 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 13 writes only `serial` differently, play-on TRIP END. `--ai-legacy both` seeded = `b6e087f` on easy, normal,
   hard, legend (+ seed 4242). 10 Hard autoplay: 54.3 shots, 57%, 9:38, fouls 2.4, OOB 1.1, OREB 25%, int 1.0 (as
   P13-09). `--anim-test` passes in 4 sheet groups only: P13-B5.
-- **P13-B5** | TODO | `--anim-test` on all 352 sheets reaches 12.5 GB and is killed by a ~12.6 GB container limit
+- **P13-B5** | REVIEW | `--anim-test` on all 352 sheets reaches 12.5 GB and is killed by a ~12.6 GB container limit
   (`_painted` / `_images` in `scripts/anim_test.gd` keep every sheet's pages to the end; clear them per sheet in
   `_check_set()`); workaround `--anim-sheet` groups | gameplay C / tools | `scripts/anim_test.gd` |
-  `docs/qa/phase13-saves.md` 7
+  `docs/qa/phase13-saves.md` 7. REVIEW: `_free_sheet_images()` clears `_images` / `_painted` after each sheet's
+  checks and images (`_check_v2_id()`, the v1 loop); full run ANIM OK, exit 0, peak RSS 0.50 GB (3:56); every per-sheet
+  line, note and warning the same as the 4 groups before the fix, only the sheet count header differs; `--anim-fake-v2`
+  output line for line the same; `--anim-shots` images byte for byte the same (4 sheets, 246 files)
 - **P13-18** | TODO | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
   tag, 1280 x 720 and wide | P13-06
 - **P13-19** | DONE | Docs | coordinator | `CLAUDE.md`, `docs/VISION.md` rows | Phase 13 layout and flags | check 2
