@@ -325,8 +325,21 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
 ### Wave 7
 - **P13-17** | TODO | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on
   every level; legacy byte for byte | check 2
-- **P13-18** | TODO | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
+- **P13-18** | REVIEW | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
   tag, 1280 x 720 and wide | P13-06
+  REVIEW (on d58f5b2): 31 shots `p13-18_01..31` at 1280 x 720, 1600 x 720 and 2400 x 1080, right- and left-handed.
+  Every lineup / draft (crew, boss and the four LEGENDS rows) / recruit / CREW / Hall detail card shows its tag. Boss
+  playstyles are gold (COMMISSIONER, HIGH ALTITUDE, LOW AND SLOW, STORM FRONT, THE CLOSER) and legend types are in
+  their chapter color. Nothing clips or overlaps. Points, result, Quick Game and chapter view are OK (no tag by plan).
+  `--trip-test --screens` TRIP END 24-0 at 1280 and 2400. `--titletest` DONE (1280, 2400 left), `--backtest` OK. 5
+  autoplay + 2 humantest are clean. One bug, P13-B5 (ball call tail, minor, visual). Notes in the doc: Fathers mint chip
+  contrast, 8 px COMMISSIONER, CREW list left at 2400 (pre-Phase 13), 4 of 6 New Generation legends SLASHER.
+- **P13-B5** | TODO | BALL! bubble clamped at the view edge points its tail at the wrong player | gameplay (drawing)
+  | `scripts/ball_call.gd` `_draw()` | the whole sprite is clamped (`BC_EDGE`, `BC_TOP`), so for a caller at or past the
+  right edge or at the far sideline the tail lands on a RED defender, empty floor (flat) or his own head; at 1280
+  right-handed a right-edge bubble can sit on top of SHOOT. Fix: clamp the body, keep the tail tip at his clamped head
+  point (or turn it to the edge when he is off screen); optionally keep out of the A / B rect. Repro and shots
+  `docs/qa/shots/phase13/p13-18_25`, `_28`, `_30`, `_31` (`docs/qa/phase13-screens.md`) | P13-24
 - **P13-19** | TODO | Docs | coordinator | `CLAUDE.md`, `docs/VISION.md` rows | Phase 13 layout and flags | check 2
 
 ### Wave 8
