@@ -368,8 +368,16 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 13 flags and the new stat bands (55-60 shots at about 55%, 0.5-1 interceptions); VISION check 2 row
 
 ### Wave 8
-- **P13-20** | TODO | Final QA | qa | `docs/qa/phase13.md` | bands, levels, ramp, challenges on the merged build |
+- **P13-20** | REVIEW | Final QA | qa | `docs/qa/phase13.md` | bands, levels, ramp, challenges on the merged build |
   P13-17, P13-18
+  REVIEW (on 06c1fcd, 736 games, 0 script errors, 0 shot clock, every game FINAL exit 0): ratingtest, readtest,
+  styletest, legendtest OK; trip-test hard TRIP END 24-16; legends-test hard LEGENDS END 4 x 21/21; full --anim-test
+  ANIM OK (238 s, 352 sheets); 2 humantests + xvfb ball call and HUD shots clean (`docs/qa/shots/phase13/p13-20_*`).
+  Bands (220 Quick Game): 55.3 shots, 55.0%, 9.3 min, loser 15.9, fouls 2.7, OOB 1.0, OREB 26.5%, int 0.8: PASS.
+  Stand-in human: LEGEND 71.0% (100, SE 4.5), Normal 36.0% (100, SE 4.8): PASS. Legends Hard (plain Hard) 42.0% over
+  24 challenges (295; P12 40.3), finales 45.8% (48); Present Normal at 74 50.0%; Firewall min 5 7.7% (26); Lockbox 8%,
+  Switch 19%: PASS. Ramp upper 46.9% (32; late 43.8, no longer high): PASS. WATCH: ramp lower 56.2% (48), stages 5-8
+  79% (+1.9 SE v 50); Chapter 3 Hard 52.6% (+2.2 SE v 40, = its Normal); Freight Hard 83% (10/12). No new bugs.
 - **P13-21** | TODO | Phase summary | lead-producer | `docs/phase13-summary.md`, this board | what's new, how to try
   it, known issues, 2-4 questions | P13-20
 - **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
