@@ -276,8 +276,14 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   on Hard, Easy and LEGEND. `--ratingtest` guard relaxed (prints both rows). Stand-in human: Hard 47.5% (80 games),
   LEGEND 60.0% (60), Normal 33.3% (60, no change), Easy row interpolated between 15.0% and 33.3% cells (not measured
   itself). Still to do: 200+ games per level, both measures.
-- **P13-15** | TODO | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
+- **P13-15** | REVIEW | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
+  Measured on a5da216's level values (328 games, baseline sizes; P13-14 still moving the levels). Ramp: upper bound
+  symmetric 46.9% (baseline 50.0) and lower bound with the stand-in human (`--ai-legacy 0`) 37.5% (40.6) hold;
+  stand-in upper 62.5% (+1.0 SE); the symmetric lower bound fell to 12.5% (-2.7 SE), a Normal-row effect (BLUE keeps
+  the full read), not the ramp. Proposal: `STAGE_AVG` unchanged (no file in `scripts/` changed). Era teams (Hard):
+  the Present 50.8% vs the crews (was 61.7, -1.7 SE), the Grandfathers 58.8% on OLD GYM (was 37.5, +2.8 SE); no
+  STAGE_AVG lever, proposal: leave them (both nearer even). Rerun the cells after P13-14 lands.
 - **P13-16** | TODO | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
   `docs/qa/phase13-challenges.md` | rates near the baseline; changes as proposals | check 1
 
