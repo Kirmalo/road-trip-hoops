@@ -47,6 +47,15 @@ re-importing it. There is no Git on the tablet, so keep the project self-contain
   LEGEND (P8-19, open at 72 stars, `Stars.legend_open()`; `offered_levels()`): the Hard values plus `LEGEND_BONUS`
   (12) on every opponent stat, capped at `LEGEND_CAP` 95 (trip games: `Trip.BOSS_CAP` 95). A saved or asked-for
   LEGEND that isn't open plays Hard.
+  The read brain (Phase 13, P13-08 / P13-14): `value()` gives a read-brain player (`value_for(p, ...)`) the LEVELS row
+  plus its read keys (`read_strength`, `help_react`), then a read row on top: `READ_HARD` (HARD), `READ_LEGEND` (LEGEND,
+  in place of READ_HARD; quarter step, owner check 2), `READ_NORMAL` and `READ_EASY` (on top of their LEVELS rows),
+  `_read_level_value()` / `read_level_value()`. A Legends game (`Flow.in_legends()`) reads plain Hard on HARD and
+  LEGEND (owner check 2: the challenges were tuned on it). The legacy brain never sees a read row, so `--ai-legacy
+  both` is Phase 12 byte for byte. On the read brain a crew's play style is `Ratings.lean_mult()` on both teams (the
+  legacy brain: today's `style_mult()`, team 1 only). Measured against a stand-in human (`--ai-legacy 0`): Easy 22%,
+  Normal 36%, Hard 47%, LEGEND 68% RED (`docs/qa/phase13-levels.md`, `-levels-b.md`); `--ratingtest` checks each read
+  row only moves its level its own way.
 - `scripts/menu.gd`: the Quick Game panel (levels, YOUR TEAM / OPPONENT, COURT and MUSIC buttons). A 4th level button,
   LEGEND, once it is open. COURT cycles the gym, the blacktop, every unlocked city court, the court of every open era
   team (P11-34, `open_era_looks()`, timeline order: OLD GYM, NIGHT PARK, BIG STAGE, NEON DOME) and the open star reward
@@ -410,6 +419,31 @@ re-importing it. There is no Git on the tablet, so keep the project self-contain
     `era_of_look()`, `open_ids()`, `info()`, `self_test()` (run by `--legendtest`, "LEGENDTEST era teams [...]").
     Balance (`docs/qa/phase11-quick-eras.md`, the owner kept it): the Present about 62% against the crews on Hard,
     the Grandfathers about 38% on their own OLD GYM.
+- The CPU brain (Phase 13, plan `docs/ai-plan.md`, owner answers in VISION "Phase 13 ..." rows):
+  - `scripts/reads.gd` (static, pure): the reads, numbers from positions, clocks and ratings (shot value `est_make()`
+    mirroring main.gd's `shot_probability()`, `shot_bar()`, `pass_safety()`, `pass_beats_shot()`, `drive_lane()`,
+    `wide_open()`, ...); it rolls, logs and writes nothing, so a seeded game stays deterministic. `read_strength` (from
+    the level) only makes a read worse at telling good from bad. player.gd's `READ_*` constants (handler reads P13-04:
+    veto, better pass, settle and reset; off-ball and transition P13-07: spot by openness and spacing, drift on a drive,
+    back-door cut) and defense.gd's `team_plan()` (help, rotations, `help_react`) use it. Every CPU player, both teams,
+    never the human. `--ai-legacy` (player.gd `AI_LEGACY_FLAG`, `legacy_for()`) puts players on the Phase 12 brain:
+    `both` / `all`, `blue`, `red`, `none`, or slots (`0`-`5`, `b0`..`r2`); `--ai-legacy 0` is the stand-in human the
+    level tuning uses. `--readtest` (READTEST OK).
+  - `scripts/styles.gd` (static, `Styles`): one style table per player. A crew player's `"type"` in cities.gd (SLASHER,
+    SHOOTER, PLAYMAKER, POST, LOCKDOWN, ALL-AROUND = today); a boss's `"playstyle"` (COMMISSIONER, NO FLY ZONE, LOW AND
+    SLOW, SECOND LINE, HIGH ALTITUDE, STORM FRONT, RIPTIDE, THE CLOSER; style only, no move, art or stat; `BOSS_KEYS`
+    only a playstyle may use, read through player.gd `bk()`); a legend's type from his rating shape (`type_from_shape()`, no
+    chapter id). Keys "x" multiply today's constant (`sv()`, `type_mult()`), "=" switch on a new behavior (0 = today).
+    The CPU only, read brain only. SHOOTER is a weak defender on purpose (owner; help 0.85, closeout 1.0; P13-B3
+    `STYLE_THREE_ROOM_CAP`). `tag()` / `tag_color()`: the type tag on every player card (lineup, draft, recruit, CREW,
+    Hall; a playstyle in gold next to BOSS, a legend's type in his chapter's color). `--style <type>[,...]` gives BLUE
+    these types (`STYLE TEST BLUE <i> <type>`); `--styletest` (STYLETEST OK). Types after the retune: all within about
+    6 points of ALL-AROUND over 100+ games (`docs/qa/phase13-quick-retune.md`, `-levels-b.md`).
+  - `scripts/ball_call.gd` (P13-24, owner Q3 look A): while the human holds the ball, his most open CPU teammate
+    (`Reads.wide_open()`) shows a BALL! bubble in the team color over his head (hold times both ways, no sound).
+    Drawing only (writes only the `ball_calls` stat); human games only. `--ballcall-shots DIR` (xvfb) saves 3 frames
+    with a bubble. Art: `tools/art/make_ball_call.py`, preview `docs/art/ball_call_v1.*`.
+  - Stats: `passes_t<team>`, `intercepts_t<team>`, `pick_tries_t<team>` (read brain only).
 - `scripts/countdown.gd`: the 3-2-1-GO! countdown at the start of every match (main.gd freezes play and input until GO!;
   timing, sizes and sounds are constants at its top).
 - `scripts/howto_shots.gd`: the `--howto-shots DIR` capture driver (test only; main.gd adds it to a seeded
@@ -541,6 +575,9 @@ Test flags (after `--`, combine with the modes above):
   `signature` id, e.g. `step_back`, `euro_step`, `hook`, `hesitation`, `putback`; one id: all 3; else id i for player i,
   `-` = none; RED never), so `--humantest` drives a move as the human. Prints `SIGNATURE TEST BLUE <i> <id>`; each
   player keeps his own sheet, so the extra frames show only on a sheet that carries them.
+- `--ai-legacy <who>` (Phase 13): these players run the Phase 12 brain (see "The CPU brain"); `--style <type>[,...]`:
+  BLUE's types (`-` = his own); `--ballcall-shots DIR` (xvfb, with `--humantest`): ball call frames.
+- `--readtest` / `--styletest`: the reads' and the style tables' self tests; print READTEST OK / STYLETEST OK and quit.
 
 Phase 6 checks:
 ```
@@ -716,9 +753,10 @@ godot --headless --path . --fixed-fps 60 --quit-after 2000000 -- --legends-test 
   rows. Without a legend in the pool it is the Phase 8 driver.
 
 After gameplay changes, run several `--autoplay` games and check the stats look sane. A typical game to 21 is about
-55-90 shots at about 50% (P7-T1: was 75-120 at about 35%) and 7-11 minutes of game time (`GAME LENGTH`), ends 21-x
-(the loser usually 12-20), has about 1-5 fouls and 1-2 out of bounds, one side switch, offensive rebounds on about 25% of missed shots
-(the `REBOUNDS` line; owner, was 56%), and few interceptions or shot-clock violations.
+55-60 shots at about 55% (Phase 13's read brain; P7-T1: 55-90 at about 50%, before that 75-120 at about 35%) and 7-11
+minutes of game time (`GAME LENGTH`), ends 21-x (the loser usually 12-20), has about 1-5 fouls and 1-2 out of bounds,
+one side switch, offensive rebounds on about 25% of missed shots (the `REBOUNDS` line; owner, was 56%), about 0.5-1
+interceptions (Phase 12: about 3) and few shot-clock violations. `--ai-legacy both` plays the Phase 12 bands.
 Look at a screenshot after visual changes.
 Judge team balance on 200+ `--autoplay` games: 40-game batches swing up to about 65/35 by chance
 (docs/qa/phase3-length.md). `--autoplay` picks the first ball at random.

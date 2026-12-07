@@ -327,7 +327,9 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   every level; legacy byte for byte | check 2
 - **P13-18** | TODO | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
   tag, 1280 x 720 and wide | P13-06
-- **P13-19** | TODO | Docs | coordinator | `CLAUDE.md`, `docs/VISION.md` rows | Phase 13 layout and flags | check 2
+- **P13-19** | DONE | Docs | coordinator | `CLAUDE.md`, `docs/VISION.md` rows | Phase 13 layout and flags | check 2
+  Done: CLAUDE.md gets the read rows (difficulty.gd), "The CPU brain" (reads.gd, styles.gd, ball_call.gd), the
+  Phase 13 flags and the new stat bands (55-60 shots at about 55%, 0.5-1 interceptions); VISION check 2 row
 
 ### Wave 8
 - **P13-20** | TODO | Final QA | qa | `docs/qa/phase13.md` | bands, levels, ramp, challenges on the merged build |
