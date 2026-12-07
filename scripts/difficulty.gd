@@ -148,12 +148,13 @@ const READ_HARD := {
 # P13-14: Easy on the read brain, on top of its LEVELS row (which the legacy brain reads too, so it stays as it was
 # and --ai-legacy both on Easy stays Phase 12). With the Hard row in, Easy played 31.8% against the stand-in, next to
 # Normal's 33.3% (today's Easy about 23%). Bracketed (P13-14, 60 games each): shot x0.95 / poke_on_time x0.85 /
-# help_side x0.8 played 15.0%, x0.975 / 0.92 / 0.9 played 33.3%; this row is between them (not measured on its own).
+# help_side x0.8 played 15.0%, x0.975 / 0.92 / 0.9 played 33.3%. P13-14: the midpoint (x0.96 / 0.88 / 0.85) played
+# 14.3% (70 games); this row, a step back toward the light end, 16.7% (24; docs/qa/phase13-levels.md).
 const READ_EASY := {
-	"shot_quality_min": ["mul", 0.96],   # with LEVELS' 0.83: about 0.80 of Hard
-	"shot_quality_max": ["mul", 0.96],
-	"poke_on_time": ["mul", 0.88],       # with 0.55: about 0.48
-	"help_side": ["mul", 0.85],          # with 0.5: about 0.43
+	"shot_quality_min": ["mul", 0.97],   # with LEVELS' 0.83: about 0.81 of Hard
+	"shot_quality_max": ["mul", 0.97],
+	"poke_on_time": ["mul", 0.90],       # with 0.55: about 0.50
+	"help_side": ["mul", 0.88],          # with 0.5: 0.44
 }
 
 static var level := HARD              # survives reload_current_scene(); the saved / chosen level

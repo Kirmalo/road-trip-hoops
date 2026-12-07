@@ -261,7 +261,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   Done: the owner played the preview (70b6a45) and likes it as it is; go on from there (VISION "Phase 13 owner check 1").
 
 ### Wave 6 (after check 1)
-- **P13-14** | TODO | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
+- **P13-14** | REVIEW | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
   `docs/qa/phase13-levels.md` | both measures of plan 6.2 per level | check 1
   First pass before the preview, measured but not applied (`docs/qa/phase13-quick-retune.md`, 580 games on dad1640):
   stand-in human (`--ai-legacy 0`) Hard RED about 60% in every cell (pooled 251/420, SE 2.4), Normal 38.3%, Easy
@@ -276,6 +276,17 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   on Hard, Easy and LEGEND. `--ratingtest` guard relaxed (prints both rows). Stand-in human: Hard 47.5% (80 games),
   LEGEND 60.0% (60), Normal 33.3% (60, no change), Easy row interpolated between 15.0% and 33.3% cells (not measured
   itself). Still to do: 200+ games per level, both measures.
+  REVIEW (`docs/qa/phase13-levels.md`, 689 games on a5da216 + scratch rows; the shared machine ran about 80 games an
+  hour, so no cell reached 200 and the symmetric measure was not run). Stand-in human: Hard 48.9% (92; 47.9% with the
+  first pass's 80), on target; Easy 14.3% (70) with the preview's row, so `READ_EASY` x0.96 / 0.88 / 0.85 -> x0.97 /
+  0.90 / 0.88 (16.7% on 24, expect about 18-25%); Normal 46.2% (93, target 35) and LEGEND 52.9% (68, target 67) need
+  a read-only row each (code, lead call: scratch `READ_LEGEND` at half READ_HARD's step played 68.2% on 22). SHOOTER
+  back to a weak defender (owner): help / help_side 0.85, poke / jump 0.9, on_ball_gap and jumper_jump today, closeout
+  1.3 -> 1.1, drive 0.5 -> 0.4; 63.6% (22; sD, the same with closeout 1.3, 64.7% on 68) v ALL-AROUND 52.3% (88), 40.2%
+  of his shots beyond the arc: weak help defense did not cost him, the plan's closeout 0.9 did; he may now sit above
+  ALL-AROUND (200-game recheck). Bands: 55-58 shots at 53-56%, interceptions 0.5-1.0 a game (was about 2.9), 0 shot
+  clock. `--ai-legacy both` seeded identical to a5da216 (Hard, Easy, Normal); readtest, styletest, ratingtest,
+  twisttest OK; humantest 19-21.
 - **P13-15** | REVIEW | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
   Measured on a5da216's level values (328 games, baseline sizes; P13-14 still moving the levels). Ramp: upper bound
