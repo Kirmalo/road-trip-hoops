@@ -433,7 +433,7 @@ re-importing it. There is no Git on the tablet, so keep the project self-contain
     SHOOTER, PLAYMAKER, POST, LOCKDOWN, ALL-AROUND = today); a boss's `"playstyle"` (COMMISSIONER, NO FLY ZONE, LOW AND
     SLOW, SECOND LINE, HIGH ALTITUDE, STORM FRONT, RIPTIDE, THE CLOSER; style only, no move, art or stat; `BOSS_KEYS`
     only a playstyle may use, read through player.gd `bk()`); a legend's type from his rating shape (`type_from_shape()`, no
-    chapter id). Keys "x" multiply today's constant (`sv()`, `type_mult()`), "=" switch on a new behavior (0 = today).
+    chapter id). Keys "x" multiply today's constant (`Styles.value()`, player.gd `sv()` / `type_mult()`), "=" switch on a new behavior (0 = today).
     The CPU only, read brain only. SHOOTER is a weak defender on purpose (owner; help 0.85, closeout 1.0; P13-B3
     `STYLE_THREE_ROOM_CAP`). `tag()` / `tag_color()`: the type tag on every player card (lineup, draft, recruit, CREW,
     Hall; a playstyle in gold next to BOSS, a legend's type in his chapter's color). `--style <type>[,...]` gives BLUE
