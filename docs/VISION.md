@@ -257,15 +257,21 @@ level), replays of beaten city games from the map, the ramp retuned, 1.0.0 saves
   finale and era team three (suggested Overclock, Updraft, Halfcourt; or Glitch in for Overclock), R3 a CYBER /
   NATURAL card tag or none (suggested none), R4 static glow (suggested) or a pulse later. Era colors lime + violet
   with chrome on the parts, court NEON DOME, fast electro: first guesses kept.
-- Phase 12 check-in (`docs/phase12-summary.md` "Open for the owner"): Q1 how Chapter 4's challenges and finale feel,
+- Phase 12 check-in (`docs/phase12-summary.md` "Open for the owner"; Q3 and the loops answered, see "Phase 12 music
+  (check-in)" and Phase 13; Q1, Q2 and Q4 still open, carried into `docs/phase13-summary.md`): Q1 how Chapter 4's challenges and finale feel,
   Q2 Overclock's leg braces in his own kit (keep, brighter chrome, or a white / violet light line), Q3 what comes after
   Legends (one-on-one, Legends cosmetics and the token ladder, an ALL-TIME game, single legends in Quick Game, or
   something else), Q4 keep or retire the stand-in-only `--legends-test-four`. Also: the Escalate and Techno drive loops.
 - From the Phase 10 check-in, still open: Rooftop's cradle dunk is drawn as a windmill; keep it, or give it its own look
   (board P11-10)?
-- Phase 13 plan (`docs/ai-plan.md` part 9, owner check 0, before any code): Q1 the eight boss playstyle names
+- (Answered 2026-11-29, see "Phase 13 plan answers") Phase 13 plan (`docs/ai-plan.md` part 9, owner check 0, before any code): Q1 the eight boss playstyle names
   (COMMISSIONER, NO FLY ZONE, LOW AND SLOW, SECOND LINE, HIGH ALTITUDE, STORM FRONT, RIPTIDE, THE CLOSER), Q2 keep the
   team style (inside / outside / balanced) as a half-strength crew lean, drop it, or keep it full, Q3 an OPEN marker
   over a wide-open CPU teammate while you hold the ball, Q4 Easy and Normal also read the floor less well, Q5 man-to-man
   by slot for LOCKDOWN or he picks up the best scorer. Also approve the types table (2.3), the legend shape rule (2.4)
   and the boss playstyles (3).
+- Phase 13 check-in (`docs/phase13-summary.md` "Open for the owner", from the WATCH items of `docs/qa/phase13.md`):
+  Q1 the last four trip cities on Normal with the weakest crew (79% lost in the test, Phase 12 50%: measure 32 more
+  games first, lower Seattle / Los Angeles / New York by 2 now, or keep), Q2 Chapter 3 on Hard plays like its Normal
+  (a harder Stretch race on both levels, a Hard-only change, or keep), Q3 Freight on Hard met 83% (hold under 6 on both
+  levels, keep, or Hard only), Q4 Firewall on Normal (keep, more touches for "you", or back to score 4).

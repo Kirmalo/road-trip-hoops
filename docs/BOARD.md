@@ -7,8 +7,9 @@ basketball intelligence (answers)"). The plan is `docs/ai-plan.md`. The Phase 12
 `docs/board-phase6.md`, Phase 5: `docs/board-phase5.md`, Phase 4: `docs/board-phase4.md`, Phase 3:
 `docs/board-phase3.md`, Phase 2: `docs/board-phase2.md`, Phase 1: `docs/board-phase1.md`).
 
-**STATUS: PLAN IN REVIEW.** The owner reviews `docs/ai-plan.md` (owner check 0) before any code: the types table
-(2.3), the legend rule (2.4), the boss playstyles (3) and questions Q1-Q5 (9). Nothing below starts until then.
+**STATUS: CHECK-IN.** Every Phase 13 task is done except the publish (P13-22, coordinator) and the two test-output
+bugs P13-B1 / P13-B2 (carried over). The owner's summary is `docs/phase13-summary.md` (P13-21, 2026-12-07), with
+questions Q1-Q4 and the three Phase 12 questions still open.
 
 Scope (`docs/ai-plan.md`):
 1. **A read layer for every CPU player** (part 1): shot value, game point, shot clock, the open teammate, drive
@@ -44,13 +45,20 @@ Scope (`docs/ai-plan.md`):
   the game count per cell and the standard error.
 
 ## Todo
-- Everything in "Tasks by wave".
+- P13-22 (publish), P13-B1, P13-B2 (test output only; may move to the next phase).
 
 ## Doing
 
 ## Review
 
 ## Done
+- Lead review 2026-12-07 (P13-21): P13-01 .. P13-20, P13-12b, P13-14b, P13-B3 .. P13-B6, P13-23, P13-24 checked
+  against VISION and CLAUDE.md and moved to DONE. Spot checks on `b6e087f..39d5144`: no new `.tscn`, no change to
+  `human_input.gd`, `touch_controls.gd`, `project.godot`, `save.gd`, `legends_save.gd` or `CREDITS.md` (BALL! is drawn
+  in code, `tools/art/make_ball_call.py`); `defense_assist()` byte for byte; boss keys read 0 for the human's player
+  (`bk()`); `ball_call.gd` writes only its stat; Godot 4.3 import clean (P13-20). Caveats are in the rows (P13-02,
+  P13-08, P13-14, P13-15, P13-16) and in the summary's known issues.
+- **P13-21** Phase summary `docs/phase13-summary.md` (lead).
 - **P13-P** Plan written: `docs/ai-plan.md` (lead, 2026-11-29). No code changed.
 - **P13-00** Plan review DONE (owner, 2026-11-29): the types table, the legend rule and the boss playstyles approved;
   Q1 a, Q2 a, Q3 the CPU calls for the ball (looks to pick, P13-23), Q4 a, Q5 a (VISION "Phase 13 plan answers")
@@ -59,14 +67,14 @@ Scope (`docs/ai-plan.md`):
 Format: **id** | title | owner | files it may touch | done when | waits for. Details in `docs/ai-plan.md` part 8.
 
 ### Wave 1 (after P13-00)
-- **P13-01** | REVIEW (styles.gd: the 6 types, 8 playstyles, the legend shape rule, `type_of()` / `tag()` /
+- **P13-01** | DONE (styles.gd: the 6 types, 8 playstyles, the legend shape rule, `type_of()` / `tag()` /
   `tag_color()` / `value()` / `spots()`; `type` / `playstyle` on all 47 cities.gd rows; `--styletest` OK, `--readtest`
   runs reads.gd's self test when it exists; playstyle names pass the namecheck lists by the text rule; seeded
   `--autoplay`, a boss game, a challenge and `--humantest` byte for byte) | Styles data | gameplay A | `scripts/styles.gd` (new), `scripts/cities.gd` (`type` /
   `playstyle` keys only), `scripts/main.gd` (`--styletest`, `--readtest` hooks only) | the approved tables;
   `Styles.type_of()` for all 47 players, the 24 legends and ""; `Styles.tag()`; STYLETEST OK; boss names checked;
   seeded `--autoplay` byte for byte | P13-00
-- **P13-02** | REVIEW | Baseline numbers | qa | `docs/qa/phase13-baseline.md` | 200 `--autoplay` per level, the
+- **P13-02** | DONE | Baseline numbers | qa | `docs/qa/phase13-baseline.md` | 200 `--autoplay` per level, the
   phase8-ramp cells, the Chapter 1-4 challenge rates, the era team cells, on the plan's head | P13-00
   Note: measured on `96c33f2`, 750 games, 0 errors, 0 shot-clock violations. The shared machine forced cuts. Levels ran
   150 each: RED Easy 22.7 / Normal 35.3 / Hard 45.3 / LEGEND 66.7 (SE 3.4-4.1). Plan 6.1's Phase 3 row (Hard 62) is
@@ -74,7 +82,9 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   (with a drafted legend) 50.0%. Chapter 4 at 6 per cell: N 47.2 / H 30.6, finale 4/6 and 1/6. Cut: the ramp level
   row, Chapters 1-3 and the era team cells (commands in the doc). FG about 55% and about 60 shots: the bands need
   updating.
-- **P13-03** | REVIEW | The read layer | gameplay B | `scripts/reads.gd` (new) | pure functions and constants of
+  Lead (P13-21): accepted with the cuts (150 games a level, not 200); P13-14b / P13-20 measured the levels again on
+  the shipped rows, and P13-19 updated the bands.
+- **P13-03** | DONE | The read layer | gameplay B | `scripts/reads.gd` (new) | pure functions and constants of
   plan 1.2-1.3; `Reads.self_test()`; `shot_probability()` checked side-effect free | P13-00
   Note: `scripts/reads.gd` static, reads nothing from the game (callers pass positions, ratings, clocks); shot value
   / need / urgency + `shot_bar()` (optional `read_strength`, 1.0 = full, P13-08 wires it) / `est_make()` (main.gd's
@@ -83,7 +93,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   is side-effect free (no stat, log or rng), but reads the shooter's live position, `rim_kind` and marks.
 
 ### Wave 2
-- **P13-04** | REVIEW | Handler reads | gameplay A | `scripts/player.gd` (`handler_ai()`, `--ai-legacy` in
+- **P13-04** | DONE | Handler reads | gameplay A | `scripts/player.gd` (`handler_ai()`, `--ai-legacy` in
   `setup()`) | shot bar and veto, better pass, lane-checked pass, game point, urgency, reset; legacy exact |
   P13-01, P13-03
   Note: `_read_decide()` runs today's chain in order with the reads on; a jumper (pull-up, 2, good / open shot)
@@ -95,7 +105,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `me.ai_legacy`). Seeded `--autoplay`, `--humantest` and a challenge with `--ai-legacy both` byte for byte with
   2ad0a3d. 20 games reads on: 54 shots, 55%, 9:04, OREB 29%, 0.6 interceptions, 0 shot-clock violations, passes
   62 (legacy 95), vetoes 12, read passes 51, resets 20 per game.
-- **P13-05** | REVIEW | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
+- **P13-05** | DONE | Defense reads | gameplay B | `scripts/defense.gd`, `scripts/main.gd` (team plan tick,
   `--ai-cost`) | help and split, closeouts, gap by threat, transition sprint back, smarter pokes; no switches;
   legacy exact | P13-01, P13-03
   Note: main.gd runs `DefenseScript.team_plan()` every `READ_TICK` 0.2 s before the players move (man threats; roles
@@ -106,7 +116,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   52.4%, 10.1, 17.0, 1.6, 24%), intercepts 0.8, helps 17.8 / closeouts 16.7 a game; `--ai-cost` about 14 us/frame.
   Counters `read_helps_t`, `read_closeouts_t`, `read_splits_t`, `read_stops_t`, `read_sprint_backs_t`,
   `read_poke_safe_t`, `read_poke_cross_t`; a `READS` line.
-- **P13-06** | REVIEW | Card tags | gameplay C | `scripts/lineup.gd`, `scripts/draft.gd`, `scripts/recruit.gd`,
+- **P13-06** | DONE | Card tags | gameplay C | `scripts/lineup.gd`, `scripts/draft.gd`, `scripts/recruit.gd`,
   `scripts/title.gd` (CREW list), `scripts/hall.gd` | tags as plan part 5; fits 1280 x 720 and 2400 x 1080;
   `--titletest`, `--backtest`, `--trip-test --screens` pass | P13-01
   REVIEW: a style tag (Styles.tag() / tag_color()) on the lineup cards (top-left under BOSS / LEGEND, DRAFTED below;
@@ -118,9 +128,8 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `docs/qa/shots/phase13/p13-06_*.png`.
 
 ### Wave 3
-- **P13-07** | REVIEW | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
+- **P13-07** | DONE | Off-ball and transition reads | gameplay A | `scripts/player.gd` (`offball_ai()`, the
   backcourt part of `handler_ai()`) | spots, drift, back-door read, push or pull out; legacy exact | P13-04
-- **P13-08** | REVIEW | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
   Note: a reading CPU off the ball runs `_read_offball()` (the legacy body of `offball_ai()` untouched): spot changes
   by shot value (help defenders' contest), room to teammates, the run there and jitter (`_read_pick_spot()`,
   `read_spots_t`); a drive on his side relocates him to the open arc spot (`read_drifts_t`); his man watching the
@@ -133,7 +142,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   16 games: 59.7, 51.6%, 10.2, 17.2, 25.0%); per game drifts 16, back doors 12, pushes 32, pull-outs 13, lanes 57 /
   trails 60 (player runs). `--ai-cost` 13.5 us/frame (head 10.1). The new counters are not in main.gd's `READS` line
   yet (main.gd not in this task); they print in the stats.
-- **P13-08** | TODO | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
+- **P13-08** | DONE | Level keys and the crew lean | gameplay B | `scripts/difficulty.gd`, `scripts/ratings.gd` |
   `read_strength` / `help_react` (Q4), the crew lean (Q2); `--ratingtest` OK | P13-04, P13-05
   REVIEW: `LEVELS` keys `read_strength` (Normal x0.75, Easy x0.5) and `help_react` (Normal +0.2 s, Easy +0.4 s: the
   plan ticks every 0.2 s, so plan 6.2's +0.1 / +0.2 would both be one tick); Hard and LEGEND 1.0 / 0. Crew lean
@@ -143,7 +152,9 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   `--ratingtest` prints the lean table and the level keys (OK). Seeded `--ai-legacy both` byte for byte with 584b13e
   (Quick Game plain and styled, Memphis boss game on Easy, `--humantest`, a challenge). The readers (one line each
   in player.gd / defense.gd) are not wired: the exact lines are in the report for the coordinator to route.
-- **P13-09** | REVIEW | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
+  Lead (P13-21): the readers were wired in P13-10 ("P13-08 hooks applied"). This row's note had been filed under a
+  duplicate P13-08 header in wave 3; that header now belongs to P13-07's note.
+- **P13-09** | DONE | QA: the read layer alone | qa | `docs/qa/phase13-reads.md` | every player ALL-AROUND: bands,
   bad shots halved, helps, closeouts, legacy byte for byte, `--ai-cost` | P13-04, P13-05 merged
   Note (7ccc338, Hard, gym, 200 games a cell): reads 54.3 shots, 55.7%, 9:34, loser 15.8, fouls 2.3, OOB 0.9, OREB
   23.2%, interceptions 0.5, 0 shot-clock violations, BLUE 50.0% / Kings 48.0% (legacy 200: 60.5, 52.4%, 9:33, 15.9,
@@ -161,7 +172,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   print only in the stats) | gameplay B | `scripts/main.gd` (`READS` line) | `docs/qa/phase13-reads.md` 10
 
 ### Wave 4
-- **P13-10** | REVIEW | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
+- **P13-10** | DONE | Types wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | every type key at its
   point of use via `Styles.value()`; `--style` test flag; `STYLES` line | P13-07, P13-08
   REVIEW: every plan 2.1 key read through `player.sv()` = `Styles.value(style_id, key, base)` on the read brain only
   (base = today's constant after `Difficulty.value_for()`, then the twist; a signature's own number replaces the
@@ -176,7 +187,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   both` byte for byte with 7ccc338 (5 runs: Hard, Normal, Easy, `--humantest`, era twist); types off on Hard = 7ccc338
   byte for byte (the hooks). 24 natural games: shots 57.0, FG 54.3%, 9.9 min, loser 15.9, fouls 2.7, OOB 0.9, OREB
   28.0%, intercepts 0.2. `--ai-cost` 28.5 us/frame (head 23.2). Self tests OK.
-- **P13-11** | REVIEW | Legend and era team type checks | gameplay B | `scripts/era_teams.gd` (`self_test()`),
+- **P13-11** | DONE | Legend and era team type checks | gameplay B | `scripts/era_teams.gd` (`self_test()`),
   `scripts/legends.gd` (`self_test()`) | `--legendtest` holds the shape rule's 24 and the era teams | P13-01
   - Note (P13-11): `Legends.self_test()` works the plan 2.4 rule out on its own from each shape and checks styles.gd's
     `type_of()` / `type_from_shape()` / `tag()` / `tag_color()` and `EXPECTED_LEGENDS` against it (24 rows), then every
@@ -186,7 +197,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
     falling to ALL-AROUND, a type key on an era player) all fail `--legendtest`.
 
 ### Wave 5
-- **P13-12** | REVIEW | Boss playstyles wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | the boss-only
+- **P13-12** | DONE | Boss playstyles wired | gameplay A | `scripts/player.gd`, `scripts/defense.gd` | the boss-only
   keys; each boss's table in his games and on your crew | P13-10
   REVIEW: the 8 boss-only keys through `player.bk()` (his table's amount; 0 for the human's player, a legacy slot and
   everyone without a playstyle), so a boss plays them wherever his id plays (his games, your crew, Quick Game, and
@@ -202,7 +213,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   f756f84. 5-6 games per boss (Hard): every key fires; `patience` almost never bites (0.2 holds a game: the bar at
   selectivity 1.3 already holds him), owner/lead to confirm. Self tests OK; `--ai-cost` 21.3-21.7 us/frame (f756f84
   22.0-22.1, same games/seeds).
-- **P13-12b** | REVIEW | Boss patience also holds drives | gameplay A | `scripts/player.gd` | owner (VISION "Phase 13
+- **P13-12b** | DONE | Boss patience also holds drives | gameplay A | `scripts/player.gd` | owner (VISION "Phase 13
   boss patience (after P13-12)"): in his patience he also passes up rim drives and post shots that are not clearly
   good, so he visibly works the clock | P13-12
   REVIEW: the set (his patience) starts when the ball first gets inside `BOSS_PATIENCE_DRIVE_FT` 26 of the rim (was the
@@ -222,7 +233,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   OREB 28-29%. Seeded `--ai-legacy both` (Hard, Normal, Mayor and Smoke boss games, `--humantest`) and non-boss read
   games (Quick Game, SPACE THE FLOOR, Seattle game 2, `--humantest`) byte for byte with 278b1f5. `--readtest`,
   `--styletest`, `--legendtest` OK.
-- **P13-13** | REVIEW | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
+- **P13-13** | DONE | QA: types | qa | `docs/qa/phase13-types.md` | type shot maps, trades not upgrades (200 games a
   type, none over 55%), rebounds, interceptions | P13-10 merged
   REVIEW (278b1f5, 1,300 games, 0 errors, 0 shot clock, both humantests OK): BLUE x3 of a type v today's RED, Hard,
   200 each: ALL-AROUND 55.5, SLASHER 48.0, SHOOTER 40.0, PLAYMAKER 54.0, POST 40.5, LOCKDOWN 55.0 (SE 3.5). None over
@@ -232,7 +243,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   type's (1.41-1.50 v ALL-AROUND 1.25). Natural, 100 games: RED 57% (baseline 45%, 1.8 SE), shots 55.8, FG 56.5%,
   interceptions 0.44. Proposed numbers in the doc's part 4 (styles.gd SHOOTER / POST / LOCKDOWN / PLAYMAKER, one
   player.gd line); none applied.
-- **P13-B3** | REVIEW | SHOOTER's x keys capped by the roll | gameplay A | `scripts/player.gd`, `scripts/styles.gd` |
+- **P13-B3** | DONE | SHOOTER's x keys capped by the roll | gameplay A | `scripts/player.gd`, `scripts/styles.gd` |
   `three_chance` 0.9 x 1.25 and `relocate` 0.7 x 1.6 pass 1.0, so the table adds at most x1.11 / x1.43. Measured:
   SHOOTER 29.8% of shots beyond the arc (plan: over 40%) v ALL-AROUND 30.6%; drifts x1.42. Fix proposal in
   `docs/qa/phase13-types.md` part 2 (a) | P13-13
@@ -245,7 +256,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   POST three_chance 0.4, help_side 1.15, sag 1.1. 120 games a type, Hard, BLUE x3 v the Bridge Runners: ALL-AROUND
   50.8, SLASHER 50.0, SHOOTER 48.3 (38.8% of shots beyond the arc, 11.3 a game), PLAYMAKER 53.3, POST 50.8, LOCKDOWN
   51.7 (SE 4.6). Natural 60: RED 43.3%
-- **P13-B4** | REVIEW | `deny` leaks alley-oops, gains no pick-offs | gameplay A / qa | `scripts/styles.gd` (or
+- **P13-B4** | DONE | `deny` leaks alley-oops, gains no pick-offs | gameplay A / qa | `scripts/styles.gd` (or
   `scripts/defense.gd` `_deny()`) | RED alley-oops 5.60 (LOCKDOWN, deny 0.3) / 4.68 (PLAYMAKER, 0.15) / 3.54 (none);
   BLUE pick-offs 0.23 / 0.20 / 0.24. Proposal: deny 0.1 / 0.05 with LOCKDOWN `poke_chance` 1.15, or no deny on a man
   near the rim or cutting (doc part 2 (b)) | P13-13
@@ -261,7 +272,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   Done: the owner played the preview (70b6a45) and likes it as it is; go on from there (VISION "Phase 13 owner check 1").
 
 ### Wave 6 (after check 1)
-- **P13-14** | REVIEW | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
+- **P13-14** | DONE | Retune the levels | qa | `scripts/difficulty.gd` (numbers), `scripts/styles.gd` (numbers),
   `docs/qa/phase13-levels.md` | both measures of plan 6.2 per level | check 1
   First pass before the preview, measured but not applied (`docs/qa/phase13-quick-retune.md`, 580 games on dad1640):
   stand-in human (`--ai-legacy 0`) Hard RED about 60% in every cell (pooled 251/420, SE 2.4), Normal 38.3%, Easy
@@ -287,7 +298,7 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   ALL-AROUND (200-game recheck). Bands: 55-58 shots at 53-56%, interceptions 0.5-1.0 a game (was about 2.9), 0 shot
   clock. `--ai-legacy both` seeded identical to a5da216 (Hard, Easy, Normal); readtest, styletest, ratingtest,
   twisttest OK; humantest 19-21.
-- **P13-14b** | REVIEW | Levels follow-up: READ_LEGEND, READ_NORMAL, SHOOTER | qa | `scripts/difficulty.gd`
+- **P13-14b** | DONE | Levels follow-up: READ_LEGEND, READ_NORMAL, SHOOTER | qa | `scripts/difficulty.gd`
   (`READ_LEGEND`, `READ_NORMAL`, `_read_level_value()`), `scripts/ratings.gd` (`--ratingtest` guard), `scripts/styles.gd`
   (SHOOTER closeout), `docs/qa/phase13-levels-b.md` | the lead's go for both rows | P13-14
   REVIEW (830 games on d8d6c30 + this change, stand-in human, both team orders, gym). `READ_LEGEND` (LEGEND's read row
@@ -299,7 +310,10 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   keys only weaker and never past Easy (negative checks fail as they should). `--ai-legacy both` seeded identical to
   d8d6c30 on all 4 levels; readtest, styletest, ratingtest, twisttest OK; humantest 14-21. 0 script errors, 0 shot
   clock. Symmetric measure still not run.
-- **P13-15** | REVIEW | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
+  Lead (P13-21, also for P13-14): DONE without plan 6.2's symmetric (CPU vs CPU) measure; the owner took the
+  stand-in numbers at check 2, and P13-20 confirms LEGEND 71.0% / Normal 36.0% on the final build. Known issue in
+  the summary.
+- **P13-15** | DONE | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
   Measured on a5da216's level values (328 games, baseline sizes; P13-14 still moving the levels). Ramp: upper bound
   symmetric 46.9% (baseline 50.0) and lower bound with the stand-in human (`--ai-legacy 0`) 37.5% (40.6) hold;
@@ -307,7 +321,10 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   the full read), not the ramp. Proposal: `STAGE_AVG` unchanged (no file in `scripts/` changed). Era teams (Hard):
   the Present 50.8% vs the crews (was 61.7, -1.7 SE), the Grandfathers 58.8% on OLD GYM (was 37.5, +2.8 SE); no
   STAGE_AVG lever, proposal: leave them (both nearer even). Rerun the cells after P13-14 lands.
-- **P13-16** | REVIEW | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
+  Lead (P13-21): DONE; the owner kept `STAGE_AVG` and the era teams at check 2. Not rerun after check 2: the era team
+  cells (and the Fathers / New Generation cells were never run in Phase 13). P13-20's ramp: upper bound on target,
+  lower bound late stages WATCH (79% v 50): summary Q1.
+- **P13-16** | DONE | Legends challenges | qa | `scripts/legends_data.gd` (challenge numbers only),
   `docs/qa/phase13-challenges.md` | rates near the baseline; changes as proposals | check 1
   Note: report only, nothing in `scripts/` changed; on a5da216's level values (P13-14's first-pass `READ_HARD`). 1,168
   games, expected crew, 13 a cell, all clean (0 errors, 0 shot clock; interceptions 0.27 a game). Normal holds: 54.8%
@@ -316,6 +333,9 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   Ch2 Hard stays about 56 without it). Lockbox 11% and Switch 15% hold; Firewall moved to 35% (26 games). Proposals:
   Firewall `min` 4 -> 5 (14.3% on 42 games, exact re-judge), present `challenge_avg` 72 -> 74 (Ch3 N 58 -> 50, H 50
   -> 46). Tried, not proposed: next 75, every `finale_stage_avg` +3 (no effect). `--legendtest` OK
+  Lead (P13-21): DONE; both proposals taken at check 2 and on P13-20's build (Firewall 7.7%, Present Normal 50.0%).
+  Two cells stay off on Hard: Chapter 3 (52.6% v 40) and Freight (83% v 30): summary Q2 / Q3. Normal for Chapters
+  1, 2, 4 was not measured again after `READ_NORMAL`.
 
 **Owner check 2 (numbers)** after wave 6: the owner takes or refuses each retune change.
 Done: every change taken (VISION "Phase 13 owner check 2 (numbers)"); applied by the coordinator: quarter-step
@@ -323,7 +343,7 @@ Done: every change taken (VISION "Phase 13 owner check 2 (numbers)"); applied by
 ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun the Legends and ramp cells on it.
 
 ### Wave 7
-- **P13-17** | REVIEW | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on
+- **P13-17** | DONE | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on
   every level; legacy byte for byte | check 2
   REVIEW (on `d58f5b2`): `--trip-test --target 3` TRIP END on easy / normal / hard / legend `--stars 72`, stop after
   chicago + resume, `--legends-unlock-all --stars 48` (four-era drafts); `--legends-test` normal, hard (84/84, complete)
@@ -334,14 +354,14 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 13 writes only `serial` differently, play-on TRIP END. `--ai-legacy both` seeded = `b6e087f` on easy, normal,
   hard, legend (+ seed 4242). 10 Hard autoplay: 54.3 shots, 57%, 9:38, fouls 2.4, OOB 1.1, OREB 25%, int 1.0 (as
   P13-09). `--anim-test` passes in 4 sheet groups only: P13-B5.
-- **P13-B5** | REVIEW | `--anim-test` on all 352 sheets reaches 12.5 GB and is killed by a ~12.6 GB container limit
+- **P13-B5** | DONE | `--anim-test` on all 352 sheets reaches 12.5 GB and is killed by a ~12.6 GB container limit
   (`_painted` / `_images` in `scripts/anim_test.gd` keep every sheet's pages to the end; clear them per sheet in
   `_check_set()`); workaround `--anim-sheet` groups | gameplay C / tools | `scripts/anim_test.gd` |
   `docs/qa/phase13-saves.md` 7. REVIEW: `_free_sheet_images()` clears `_images` / `_painted` after each sheet's
   checks and images (`_check_v2_id()`, the v1 loop); full run ANIM OK, exit 0, peak RSS 0.50 GB (3:56); every per-sheet
   line, note and warning the same as the 4 groups before the fix, only the sheet count header differs; `--anim-fake-v2`
   output line for line the same; `--anim-shots` images byte for byte the same (4 sheets, 246 files)
-- **P13-18** | REVIEW | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
+- **P13-18** | DONE | Screens | qa | `docs/qa/phase13-screens.md`, `docs/qa/shots/phase13/` | every card with its
   tag, 1280 x 720 and wide | P13-06
   REVIEW (on d58f5b2): 31 shots `p13-18_01..31` at 1280 x 720, 1600 x 720 and 2400 x 1080, right- and left-handed.
   Every lineup / draft (crew, boss and the four LEGENDS rows) / recruit / CREW / Hall detail card shows its tag. Boss
@@ -350,7 +370,7 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   `--trip-test --screens` TRIP END 24-0 at 1280 and 2400. `--titletest` DONE (1280, 2400 left), `--backtest` OK. 5
   autoplay + 2 humantest are clean. One bug, P13-B6 (ball call tail, minor, visual). Notes in the doc: Fathers mint chip
   contrast, 8 px COMMISSIONER, CREW list left at 2400 (pre-Phase 13), 4 of 6 New Generation legends SLASHER.
-- **P13-B6** | REVIEW | BALL! bubble clamped at the view edge points its tail at the wrong player | gameplay (drawing)
+- **P13-B6** | DONE | BALL! bubble clamped at the view edge points its tail at the wrong player | gameplay (drawing)
   | `scripts/ball_call.gd` `_draw()` | the whole sprite is clamped (`BC_EDGE`, `BC_TOP`), so for a caller at or past the
   right edge or at the far sideline the tail lands on a RED defender, empty floor (flat) or his own head; at 1280
   right-handed a right-edge bubble can sit on top of SHOOT. Fix: clamp the body, keep the tail tip at his clamped head
@@ -368,7 +388,7 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 13 flags and the new stat bands (55-60 shots at about 55%, 0.5-1 interceptions); VISION check 2 row
 
 ### Wave 8
-- **P13-20** | REVIEW | Final QA | qa | `docs/qa/phase13.md` | bands, levels, ramp, challenges on the merged build |
+- **P13-20** | DONE | Final QA | qa | `docs/qa/phase13.md` | bands, levels, ramp, challenges on the merged build |
   P13-17, P13-18
   REVIEW (on 06c1fcd, 736 games, 0 script errors, 0 shot clock, every game FINAL exit 0): ratingtest, readtest,
   styletest, legendtest OK; trip-test hard TRIP END 24-16; legends-test hard LEGENDS END 4 x 21/21; full --anim-test
@@ -378,13 +398,15 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   24 challenges (295; P12 40.3), finales 45.8% (48); Present Normal at 74 50.0%; Firewall min 5 7.7% (26); Lockbox 8%,
   Switch 19%: PASS. Ramp upper 46.9% (32; late 43.8, no longer high): PASS. WATCH: ramp lower 56.2% (48), stages 5-8
   79% (+1.9 SE v 50); Chapter 3 Hard 52.6% (+2.2 SE v 40, = its Normal); Freight Hard 83% (10/12). No new bugs.
-- **P13-21** | TODO | Phase summary | lead-producer | `docs/phase13-summary.md`, this board | what's new, how to try
+- **P13-21** | DONE | Phase summary | lead-producer | `docs/phase13-summary.md`, this board | what's new, how to try
   it, known issues, 2-4 questions | P13-20
+  Done: `docs/phase13-summary.md` (Q1 trip late stages, Q2 Chapter 3 Hard, Q3 Freight Hard, Q4 Firewall Normal; the
+  Phase 12 Q1, Q2, Q4 carried over); the REVIEW rows reviewed and moved to DONE (see "Done" above).
 - **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
   P13-21
 
 ### Ball call (owner Q3: a wide-open CPU teammate calls for the ball, visual only)
-- **P13-23** | REVIEW | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
+- **P13-23** | DONE | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
   / `.gif` | 3-4 original looks drawn in the game's style (no new player frames needed unless one look asks for
   it): e.g. a BALL! comic bubble, a raised-hand flash, a team-color pulse ring, an arrow at the screen edge when he
   is off screen; shown over a real game shot; the owner picks one | check 0
@@ -393,7 +415,7 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
     rings pulse out under his feet, a small arrow bounces over his head), D EDGE TAG + ! (off screen a team-color tag
     with a ball at the screen edge points at him; on screen a round ! badge). Over shot_1 (BLUE) and shot_5 (RED),
     1:1; no game code.
-- **P13-24** | REVIEW | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
+- **P13-24** | DONE | Ball call wired | gameplay | `scripts/fx.gd` or `scripts/player.gd` drawing only, the read
   that he is wide open from `reads.gd` | the owner's pick, only while the human holds the ball, never in the sim;
   shots on gym and NEON DOME, left-handed too | P13-23 picked, P13-07
   - P13-24 note: look A in a new drawing script `scripts/ball_call.gd` (main.gd: one preload and 4 lines adding it to
@@ -423,7 +445,10 @@ P13-01 -> P13-05; `difficulty.gd` P13-08 -> P13-14; `styles.gd` P13-01 -> P13-14
 Each task is merged before the next one on its chain starts.
 
 ## Open questions for the owner
-- Owner check 0 (`docs/ai-plan.md` part 9): Q1 the boss playstyle names, Q2 keep the team style as a crew lean,
-  Q3 an OPEN marker over a wide-open CPU teammate, Q4 Easy and Normal read less well, Q5 LOCKDOWN matchups. Also
-  approve the types table (2.3), the legend rule (2.4) and the boss playstyles (3).
-- Still open from Phase 12 (`docs/phase12-summary.md`): Q4 keep or retire `--legends-test-four`.
+- (Answered: owner check 0, VISION "Phase 13 plan answers"; checks 1 and 2 in their VISION rows.)
+- Phase 13 check-in (`docs/phase13-summary.md` "Open for the owner"): Q1 the last four trip cities on Normal with a
+  weak crew (measure 32 more games, lower Seattle / LA / NY by 2, or keep), Q2 Chapter 3 on Hard (a harder Stretch
+  race, a Hard-only change, or keep), Q3 Freight on Hard (hold under 6, keep, or Hard only), Q4 Firewall on Normal
+  (keep, more touches for "you", or back to 4).
+- Still open from Phase 12 (`docs/phase12-summary.md`): Q1 how Chapter 4 feels, Q2 Overclock's leg braces, Q4 keep or
+  retire `--legends-test-four`.
