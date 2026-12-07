@@ -99,8 +99,9 @@ var main
 var game
 var _problems: PackedStringArray = []
 var _notes: PackedStringArray = []
-var _images := {}                 # page texture -> Image (CPU copy)
-var _painted := {}                # v2.1: "page:palette" instance ids -> the page painted in the palette (RGBA Image)
+var _images := {}                 # page texture -> Image (CPU copy); one sheet's, freed after it (P13-B5)
+var _painted := {}                # v2.1: "page:palette" instance ids -> the page painted in the palette (RGBA Image);
+                                  # one sheet's, freed after it (P13-B5)
 var _clear_ix := {}               # v2.1: sheet id -> pixels with an index > 0 that its palette leaves clear
 var _ball_img: Image
 var _out := OUT_DIR
@@ -183,11 +184,22 @@ func _check_set(only: Array) -> void:
 			continue
 		_check_sheet(sh)
 		_draw_sheet(sh, only.has(id) or (only.is_empty() and DEFAULT_DETAIL.has(id)))
+		_free_sheet_images()
 	for id in v2_ids:
 		_check_v2_id(id, only.is_empty() or only.has(id))
 
 # one v2 sheet id: loads, its frames and points, its extras (P9-04c), its card; then its images
 func _check_v2_id(id: String, detail: bool) -> void:
+	_check_v2_sheet(id, detail)
+	_free_sheet_images()
+
+# P13-B5: a sheet's CPU copies (its pages and palette, the pages painted in it) are freed once its checks and images are
+# done, so a run on every sheet holds one sheet's images at a time, not all of them (all 352 reached 12.5 GB)
+func _free_sheet_images() -> void:
+	_images.clear()
+	_painted.clear()
+
+func _check_v2_sheet(id: String, detail: bool) -> void:
 	var sh2: Dictionary = Sheets._load_v2(id)
 	if sh2.is_empty():
 		_problems.append("v2 %s: missing pages, a page of the wrong size%s" % [id,
