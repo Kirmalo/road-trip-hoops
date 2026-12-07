@@ -78,7 +78,9 @@ const SPOT_GROUPS := {"top": [0], "wings": [1, 2], "corners": [3, 4], "blocks": 
 # jumper_jump 0.9 -> 1.2 (he guards shooters); POST three_chance 0.25 -> 0.4, help_side 1.3 -> 1.15, sag 1.2 -> 1.1;
 # LOCKDOWN deny 0.3 -> 0.1, poke 1.25 -> 1.15; PLAYMAKER deny 0.15 -> 0.05 (and defense.gd: no deny near the rim).
 # P13-14 (owner: SHOOTER stays a weak defender): help / help_side 0.85, poke / jump 0.9 (plan 0.8 / 0.8 / 0.9 / 0.9),
-# on_ball_gap and jumper_jump back to today, closeout 1.3 -> 1.1, drive 0.5 -> 0.4 (docs/qa/phase13-levels.md)
+# on_ball_gap and jumper_jump back to today, closeout 1.3 -> 1.1, drive 0.5 -> 0.4 (docs/qa/phase13-levels.md).
+# P13-14b: closeout 1.1 -> 1.0 (he played 58.0% of 100 games against ALL-AROUND 54.3%; with 1.0 48.0% of 100, 38.5%
+# of his shots beyond the arc; docs/qa/phase13-levels-b.md)
 const TYPE_TABLES := {
 	SLASHER: {"three_chance": 0.6, "pullup_chance": 0.8, "drive": 1.4, "cross_chance": 1.6, "pump_chance": 0.8,
 		"pass_chance": 0.8, "selectivity": 0.95, "usage": 1.1, "tempo": 1.2, "cut_chance": 1.6, "relocate": 0.8,
@@ -86,7 +88,7 @@ const TYPE_TABLES := {
 	SHOOTER: {"three_chance": 1.35, "pullup_chance": 1.2, "drive": 0.4, "cross_chance": 0.8,
 		"pump_chance": 1.5, "pass_chance": 0.9, "kick_chance": 1.4, "lob_chance": 0.8, "selectivity": 0.9,
 		"usage": 1.15, "cut_chance": 0.5, "relocate": 1.4, "spots": ["corners", "wings"], "poke_chance": 0.9,
-		"help_side": 0.85, "help": 0.85, "closeout": 1.1, "jump_chance": 0.9},
+		"help_side": 0.85, "help": 0.85, "closeout": 1.0, "jump_chance": 0.9},
 	PLAYMAKER: {"three_chance": 0.9, "layup_chance": 1.2, "cross_chance": 1.3, "pass_chance": 1.8,
 		"kick_chance": 1.4, "lob_chance": 1.6, "selectivity": 1.2, "usage": 0.9, "tempo": 1.15, "cut_chance": 0.8,
 		"spots": ["top", "wings"], "leak": 0.05, "poke_chance": 1.2, "on_ball_gap": 0.95, "deny": 0.05,
