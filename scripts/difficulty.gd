@@ -123,8 +123,8 @@ const LEVELS := {
 
 # P13-14 (owner: "a quick first-pass retune that brings Hard back near today's strength"): the read brain's Hard row.
 # With every CPU slot reading, Hard RED beat a stand-in human (--ai-legacy 0) about 60% of games (today's Hard about
-# 50%, docs/qa/phase13-quick-retune.md). READ_HARD is applied to Hard's own values on the read brain only, for HARD and
-# LEGEND (LEGEND keeps its edge, rating_bonus()); the legacy brain never sees it (--ai-legacy both = Phase 12 byte for
+# 50%, docs/qa/phase13-quick-retune.md). READ_HARD is applied to Hard's own values on the read brain only, for HARD
+# (P13-14b: LEGEND has its own READ_LEGEND below); the legacy brain never sees it (--ai-legacy both = Phase 12 byte for
 # byte), and Normal / Easy (LEVELS) still act on the plain Hard value. Same [mode, amount] rules as LEVELS. The read
 # keys stay full on Hard (read_strength 1.0, help_react +0): they barely move the result; the Phase 3 keys do.
 # Tuned (P13-14, 80 games each, --ai-legacy 0): about 0.6 of Normal's step played 35% (too soft), about 0.4 of it
@@ -155,6 +155,37 @@ const READ_EASY := {
 	"shot_quality_max": ["mul", 0.97],
 	"poke_on_time": ["mul", 0.90],       # with 0.55: about 0.50
 	"help_side": ["mul", 0.88],          # with 0.5: 0.44
+}
+
+# P13-14b: LEGEND on the read brain gets its own row, in place of READ_HARD (with READ_HARD, LEGEND beat the stand-in
+# human 52.9% of 68 games against a target of about 67). Applied to Hard's own values, like READ_HARD; LEGEND keeps its
+# rating_bonus(). The legacy brain never sees it. Start: half of READ_HARD's step (P13-14 scratch, 68.2% of 22 games;
+# docs/qa/phase13-levels-b.md). --ratingtest: each key between plain Hard and READ_HARD.
+const READ_LEGEND := {
+	"shot_quality_min": ["mul", 0.9825],
+	"shot_quality_max": ["mul", 0.9825],
+	"cross_react_min": ["add", 0.0125],
+	"cross_react_max": ["add", 0.0125],
+	"jump_react_min": ["add", 0.0125],
+	"jump_react_max": ["add", 0.0125],
+	"jump_chance": ["mul", 0.97],
+	"jumper_jump_chance": ["mul", 0.97],
+	"lob_jump_chance": ["mul", 0.97],
+	"poke_chance": ["mul", 0.97],
+	"poke_on_time": ["mul", 0.93],
+	"fake_bite": ["mul", 1.11],
+	"help_side": ["mul", 0.93],
+}
+
+# P13-14b: Normal on the read brain, on top of its LEVELS row (which the legacy brain reads too, so --ai-legacy both on
+# Normal stays Phase 12), like READ_EASY. Without it Normal played 41-46% against the stand-in (target about 35).
+# Start: about a third of the Normal-to-Easy step (docs/qa/phase13-levels-b.md). --ratingtest: each key only takes
+# Normal further its own way, never past Easy.
+const READ_NORMAL := {
+	"shot_quality_min": ["mul", 0.98],   # with LEVELS' 0.94: about 0.92 of Hard
+	"shot_quality_max": ["mul", 0.98],
+	"poke_on_time": ["mul", 0.92],       # with 0.75: 0.69
+	"help_side": ["mul", 0.9],           # with 0.75: 0.675
 }
 
 static var level := HARD              # survives reload_current_scene(); the saved / chosen level
@@ -219,14 +250,18 @@ static func team_legacy(team: int) -> bool:
 static func level_value(lv: int, key: String, hard_value: float) -> float:
 	return _level_value(lv, key, hard_value)
 
-# the read brain's value for a level (P13-14): READ_HARD on HARD and LEGEND, else the LEVELS rule (_level_value()),
-# Easy with READ_EASY on top; --ratingtest prints the read keys and both rows with it
+# the read brain's value for a level (P13-14, P13-14b): READ_LEGEND on LEGEND, READ_HARD on HARD, else the LEVELS rule
+# (_level_value()) with READ_NORMAL / READ_EASY on top; --ratingtest prints the read keys and every row with it
 static func read_level_value(lv: int, key: String, hard_value: float) -> float:
 	return _read_level_value(lv, key, hard_value)
 
 static func _read_level_value(lv: int, key: String, hard_value: float) -> float:
-	if lv == HARD or lv == LEGEND:
+	if lv == LEGEND:
+		return _apply_rule(READ_LEGEND, key, hard_value)
+	if lv == HARD:
 		return _apply_rule(READ_HARD, key, hard_value)
+	if lv == NORMAL:
+		return _apply_rule(READ_NORMAL, key, _level_value(lv, key, hard_value))
 	if lv == EASY:
 		return _apply_rule(READ_EASY, key, _level_value(lv, key, hard_value))
 	return _level_value(lv, key, hard_value)

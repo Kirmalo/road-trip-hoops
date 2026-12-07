@@ -287,6 +287,18 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   ALL-AROUND (200-game recheck). Bands: 55-58 shots at 53-56%, interceptions 0.5-1.0 a game (was about 2.9), 0 shot
   clock. `--ai-legacy both` seeded identical to a5da216 (Hard, Easy, Normal); readtest, styletest, ratingtest,
   twisttest OK; humantest 19-21.
+- **P13-14b** | REVIEW | Levels follow-up: READ_LEGEND, READ_NORMAL, SHOOTER | qa | `scripts/difficulty.gd`
+  (`READ_LEGEND`, `READ_NORMAL`, `_read_level_value()`), `scripts/ratings.gd` (`--ratingtest` guard), `scripts/styles.gd`
+  (SHOOTER closeout), `docs/qa/phase13-levels-b.md` | the lead's go for both rows | P13-14
+  REVIEW (830 games on d8d6c30 + this change, stand-in human, both team orders, gym). `READ_LEGEND` (LEGEND's read row
+  in place of READ_HARD, half of its step): LEGEND 52.9% -> 61.9% (160, SE 3.8; target 67, 1.3 SE low, left); a
+  scratch quarter step played 68.0% (100), the owner's option. `READ_NORMAL` (on top of LEVELS Normal: shot x0.98,
+  poke_on_time x0.92, help_side x0.9): Normal 46.2% -> 36.2% (160, SE 3.8). Hard unchanged 46.7% (60; 47.4% over 232).
+  Easy (P13-14's row) 22.0% (100). SHOOTER 58.0% (100) v ALL-AROUND 54.3% (138), so closeout 1.1 -> 1.0: 48.0% (100),
+  38.5% beyond the arc; help 0.8 not needed. `--ratingtest` guard: LEGEND keys between plain Hard and READ_HARD, Normal
+  keys only weaker and never past Easy (negative checks fail as they should). `--ai-legacy both` seeded identical to
+  d8d6c30 on all 4 levels; readtest, styletest, ratingtest, twisttest OK; humantest 14-21. 0 script errors, 0 shot
+  clock. Symmetric measure still not run.
 - **P13-15** | REVIEW | Retune the ramp and era teams | qa | `scripts/cities.gd` (`STAGE_AVG`),
   `docs/qa/phase13-ramp.md`, `docs/qa/phase13-quick-eras.md` | bounds within one SE of the baseline | check 1
   Measured on a5da216's level values (328 games, baseline sizes; P13-14 still moving the levels). Ramp: upper bound

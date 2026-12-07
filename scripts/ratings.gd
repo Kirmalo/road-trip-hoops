@@ -213,10 +213,11 @@ static func self_test() -> bool:
 	return ok
 
 # P13-08: prints read_strength and help_react on every level as the read brain plays them (difficulty.gd, loaded at
-# run time: it preloads this script). P13-14: Hard and LEGEND play the same read row (READ_HARD), reads at most the
-# full read (read_strength <= 1.0, help_react >= 0); Normal no stronger than Hard, Easy no stronger than Normal. Each
-# READ_HARD key is printed and must sit between plain Hard and Normal (the same way, never past Normal's step);
-# each READ_EASY key only takes Easy further its own way.
+# run time: it preloads this script). Reads at most the full read (read_strength <= 1.0, help_react >= 0); LEGEND reads
+# no worse than Hard, Normal no stronger than Hard, Easy no stronger than Normal. Each READ_HARD key is printed and
+# must sit between plain Hard and Normal (the same way, never past Normal's step). P13-14b: each READ_LEGEND key sits
+# between plain Hard and READ_HARD (a key READ_HARD lacks stays plain Hard); each READ_NORMAL key only takes Normal
+# further its own way, never past Easy; each READ_EASY key only takes Easy further its own way.
 static func _level_keys_test() -> bool:
 	if not ResourceLoader.exists(DIFFICULTY_PATH):
 		return false
@@ -237,8 +238,8 @@ static func _level_keys_test() -> bool:
 		if r < 0.0 or r > READ_STRENGTH_FULL or h < HELP_REACT_NONE:
 			ok = false
 	if rs.size() == 4:
-		if rs[2] != rs[3] or hr[2] != hr[3]:
-			ok = false   # LEGEND plays the Hard reads
+		if rs[3] < rs[2] or hr[3] > hr[2]:
+			ok = false   # LEGEND reads no worse than Hard
 		if rs[1] > rs[2] or hr[1] < hr[2]:
 			ok = false   # Normal reads no better than Hard
 		if rs[0] > rs[1] or hr[0] < hr[1]:
@@ -251,12 +252,43 @@ static func _level_keys_test() -> bool:
 		var rule: Array = row[k]
 		var base: float = 0.0 if String(rule[0]) == "add" else 1.0
 		var hv: float = float(d.call("read_level_value", 2, str(k), base))
-		var gv: float = float(d.call("read_level_value", 3, str(k), base))
 		var nv: float = float(d.call("read_level_value", 1, str(k), base))
 		parts.append("%s %s%.3f" % [k, "+" if base == 0.0 else "x", hv])
-		if gv != hv or (hv - base) * (nv - base) < 0.0 or absf(hv - base) > absf(nv - base) + 0.000001:
+		if (hv - base) * (nv - base) < 0.0 or absf(hv - base) > absf(nv - base) + 0.000001:
 			ok = false
-	print("RATINGTEST read row hard/legend: %s" % (", ".join(parts) if parts.size() > 0 else "(none)"))
+	print("RATINGTEST read row hard: %s" % (", ".join(parts) if parts.size() > 0 else "(none)"))
+	# READ_LEGEND (P13-14b): LEGEND on the read brain, between plain Hard and READ_HARD (never past Hard's step)
+	var grow: Dictionary = consts.get("READ_LEGEND", {})
+	var gkeys: Array = grow.keys()
+	for k in row:
+		if not gkeys.has(k):
+			gkeys.append(k)
+	var gparts: Array = []
+	for k in gkeys:
+		var grule: Array = grow[k] if grow.has(k) else row[k]
+		var gbase: float = 0.0 if String(grule[0]) == "add" else 1.0
+		var gv: float = float(d.call("read_level_value", 3, str(k), gbase))
+		var ghv: float = float(d.call("read_level_value", 2, str(k), gbase))
+		gparts.append("%s %s%.4f" % [k, "+" if gbase == 0.0 else "x", gv])
+		if (gv - gbase) * (ghv - gbase) < 0.0 or absf(gv - gbase) > absf(ghv - gbase) + 0.000001:
+			ok = false
+	print("RATINGTEST read row legend: %s" % (", ".join(gparts) if gparts.size() > 0 else "(none)"))
+	# READ_NORMAL (P13-14b): Normal on the read brain, on top of its LEVELS row, only further its own way, never past
+	# Easy's read value
+	var nrow: Dictionary = consts.get("READ_NORMAL", {})
+	var nparts: Array = []
+	for k in nrow:
+		var nrule: Array = nrow[k]
+		var nbase: float = 0.0 if String(nrule[0]) == "add" else 1.0
+		var rv: float = float(d.call("read_level_value", 1, str(k), nbase))
+		var lv1: float = float(d.call("level_value", 1, str(k), nbase))
+		var e1: float = float(d.call("read_level_value", 0, str(k), nbase))
+		nparts.append("%s %s%.3f" % [k, "+" if nbase == 0.0 else "x", rv])
+		if (lv1 - nbase) * (rv - lv1) < 0.0 or absf(rv - nbase) < absf(lv1 - nbase):
+			ok = false
+		if (rv - nbase) * (e1 - nbase) < 0.0 or absf(rv - nbase) > absf(e1 - nbase) + 0.000001:
+			ok = false
+	print("RATINGTEST read row normal: %s" % (", ".join(nparts) if nparts.size() > 0 else "(none)"))
 	# READ_EASY: Easy on the read brain, on top of its LEVELS row, only ever further the same way (weaker)
 	var erow: Dictionary = consts.get("READ_EASY", {})
 	var eparts: Array = []
