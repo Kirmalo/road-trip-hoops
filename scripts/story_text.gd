@@ -763,16 +763,16 @@ const SCENES := {
 			"text": "Find me in the Hall. I'll teach your shooters to let it go early, right after they get the ball."},
 	],
 
-	# Firewall's challenge won (score 4 points yourself on him, and win, to 11)
+	# Firewall's challenge won (score 5 points yourself on him, and win, to 11)
 	"lg_firewall_unlock": [
 		{"who": "lg_firewall", "side": "right",
-			"text": "Four points on me, and the win. The visor saw every one of them coming. It just couldn't stop them."},
+			"text": "Five points on me, and the win. The visor saw every one of them coming. It just couldn't stop them."},
 		{"who": "ud_deuce", "side": "left",
 			"text": "That visor. You wear it in the van too? To the store? To bed?"},
 		{"who": "lg_firewall", "side": "right",
 			"text": "It was a training visor that shows the ball's flight. I wore it to one practice and never took it off."},
 		{"who": "ud_jojo", "side": "left", "mood": "happy",
-			"text": "Napkin math: if it shows the ball's flight, it should have shown you mine going in. Four times."},
+			"text": "Napkin math: if it shows the ball's flight, it should have shown you mine going in. Five times."},
 		{"who": "lg_firewall", "side": "right", "mood": "happy",
 			"text": "Ha. Find me in the Hall: I'll teach your crew to time a block on a jump shot."},
 	],

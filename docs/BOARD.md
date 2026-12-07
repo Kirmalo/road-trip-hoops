@@ -318,6 +318,9 @@ Format: **id** | title | owner | files it may touch | done when | waits for. Det
   -> 46). Tried, not proposed: next 75, every `finale_stage_avg` +3 (no effect). `--legendtest` OK
 
 **Owner check 2 (numbers)** after wave 6: the owner takes or refuses each retune change.
+Done: every change taken (VISION "Phase 13 owner check 2 (numbers)"); applied by the coordinator: quarter-step
+`READ_LEGEND`, `READ_HARD` / `READ_LEGEND` off in Legends games, Firewall `min` 5, the Present `challenge_avg` 74.
+ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun the Legends and ramp cells on it.
 
 ### Wave 7
 - **P13-17** | TODO | Saves and regression | qa | `docs/qa/phase13-saves.md` | plan part 7; every driver clean on

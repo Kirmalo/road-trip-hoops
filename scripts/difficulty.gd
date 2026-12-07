@@ -160,21 +160,22 @@ const READ_EASY := {
 # P13-14b: LEGEND on the read brain gets its own row, in place of READ_HARD (with READ_HARD, LEGEND beat the stand-in
 # human 52.9% of 68 games against a target of about 67). Applied to Hard's own values, like READ_HARD; LEGEND keeps its
 # rating_bonus(). The legacy brain never sees it. Start: half of READ_HARD's step (P13-14 scratch, 68.2% of 22 games;
-# docs/qa/phase13-levels-b.md). --ratingtest: each key between plain Hard and READ_HARD.
+# docs/qa/phase13-levels-b.md). That half step played 61.9% (160 games); owner check 2 took this quarter step (68.0%
+# of 100 games). --ratingtest: each key between plain Hard and READ_HARD.
 const READ_LEGEND := {
-	"shot_quality_min": ["mul", 0.9825],
-	"shot_quality_max": ["mul", 0.9825],
-	"cross_react_min": ["add", 0.0125],
-	"cross_react_max": ["add", 0.0125],
-	"jump_react_min": ["add", 0.0125],
-	"jump_react_max": ["add", 0.0125],
-	"jump_chance": ["mul", 0.97],
-	"jumper_jump_chance": ["mul", 0.97],
-	"lob_jump_chance": ["mul", 0.97],
-	"poke_chance": ["mul", 0.97],
-	"poke_on_time": ["mul", 0.93],
-	"fake_bite": ["mul", 1.11],
-	"help_side": ["mul", 0.93],
+	"shot_quality_min": ["mul", 0.99125],
+	"shot_quality_max": ["mul", 0.99125],
+	"cross_react_min": ["add", 0.00625],
+	"cross_react_max": ["add", 0.00625],
+	"jump_react_min": ["add", 0.00625],
+	"jump_react_max": ["add", 0.00625],
+	"jump_chance": ["mul", 0.985],
+	"jumper_jump_chance": ["mul", 0.985],
+	"lob_jump_chance": ["mul", 0.985],
+	"poke_chance": ["mul", 0.985],
+	"poke_on_time": ["mul", 0.965],
+	"fake_bite": ["mul", 1.055],
+	"help_side": ["mul", 0.965],
 }
 
 # P13-14b: Normal on the read brain, on top of its LEVELS row (which the legacy brain reads too, so --ai-legacy both on
@@ -256,6 +257,10 @@ static func read_level_value(lv: int, key: String, hard_value: float) -> float:
 	return _read_level_value(lv, key, hard_value)
 
 static func _read_level_value(lv: int, key: String, hard_value: float) -> float:
+	# owner check 2: a Legends game reads plain Hard on HARD and LEGEND (the challenges were tuned on it; with READ_HARD
+	# Hard challenges were met 49% against 40%, docs/qa/phase13-challenges.md)
+	if (lv == LEGEND or lv == HARD) and Flow.in_legends():
+		return _level_value(lv, key, hard_value)
 	if lv == LEGEND:
 		return _apply_rule(READ_LEGEND, key, hard_value)
 	if lv == HARD:
