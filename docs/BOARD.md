@@ -404,6 +404,10 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 12 Q1, Q2, Q4 carried over); the REVIEW rows reviewed and moved to DONE (see "Done" above).
 - **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
   P13-21
+- **P13-25** | DOING | Check-in answers applied and measured | qa | `scripts/legends_data.gd`, `scripts/story_text.gd`
+  (data only), `docs/qa/phase13-checkin.md` | VISION "Phase 13 check-in (answers)": Q3 a Freight `limit` 7 -> 6 (Hard
+  and Normal), Q2 a Stretch race harder (data, `their_target` 9 first), Q1 a 32 more late lower-bound ramp games on
+  Normal (no STAGE_AVG change) | P13-21
 
 ### Ball call (owner Q3: a wide-open CPU teammate calls for the ball, visual only)
 - **P13-23** | DONE | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`

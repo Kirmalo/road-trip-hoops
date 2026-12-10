@@ -466,10 +466,10 @@ const SCENES := {
 			"text": "Inside the arc? Mr. Kingsley, my knee and I have been living there all trip."},
 	],
 
-	# Freight's challenge won (hold him under 7, to 15)
+	# Freight's challenge won (hold him under 6, to 15)
 	"lg_freight_unlock": [
 		{"who": "lg_freight", "side": "right",
-			"text": "Under seven. In my own driveway. Nobody parks in my driveway."},
+			"text": "Under six. In my own driveway. Nobody parks in my driveway."},
 		{"who": "ud_tank", "side": "left", "mood": "happy",
 			"text": "I didn't park, sir. I just stood there with my hazards on."},
 		{"who": "ud_jojo", "side": "left",
@@ -587,10 +587,10 @@ const SCENES := {
 			"text": "The shot clock squeaks. Find me in the Hall and I'll teach your crew the extra pass: the shot after it falls more."},
 	],
 
-	# Stretch's challenge won (reach 11 before his crew gets 10)
+	# Stretch's challenge won (reach 11 before his crew gets 9)
 	"lg_stretch_unlock": [
 		{"who": "lg_stretch", "side": "right",
-			"text": "Eleven before ten. I set the screen, I stepped back to the line, I waited... and you were already at eleven."},
+			"text": "Eleven before nine. I set the screen, I stepped back to the line, I waited... and you were already at eleven."},
 		{"who": "ud_tank", "side": "left", "mood": "happy",
 			"text": "You stood so far from the rim, I forgot I was supposed to guard you."},
 		{"who": "lg_stretch", "side": "right",
