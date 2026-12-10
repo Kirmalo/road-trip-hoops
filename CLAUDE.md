@@ -331,11 +331,11 @@ re-importing it. There is no Git on the tablet, so keep the project self-contain
     his crew gets 10, Set Shot fire (he starts on fire, cools after 2 misses in a row; to 15), Boxcar 2 stops (blocks
     or steals on him) and win (to 15), Velvet hold under 6 (to 11), Quarterback comeback from 0-2 (to 15); the finale
     Steeple, Velvet and Quarterback to 21, no goal. Chapter 2 (P10-23 and the owner, `docs/qa/phase10-challenges.md`):
-    Rooftop 2 stops (to 15), Ankles race to 11 before 10, Midrange fire (to 15), Freight hold under 7 (to 15), Eyes
+    Rooftop 2 stops (to 15), Ankles race to 11 before 10, Midrange fire (to 15), Freight hold under 6 (to 15; P13-25, was 7), Eyes
     Closed comeback from 0-1 (to 15), Lockbox `score` `min` 6 (to 11; meant as the hardest, met about 17% or less);
     the finale Rooftop, Midrange and Freight to 21. Chapter 3 (P3 a, P11-23 and the owner,
-    `docs/qa/phase11-challenges.md`): Deep End fire (to 15), Toolbox comeback from 0-1 (to 15), Stretch race to 11
-    before 10, Switch `score` `min` 5 (to 11; the hardest on purpose, met about 15%), Skylight 2 stops (to 15), Zigzag
+    `docs/qa/phase11-challenges.md`): Deep End fire (to 15), Toolbox comeback from 0-1 (to 15), Stretch race to 13
+    before 11 (P13-25, was 11 before 10), Switch `score` `min` 5 (to 11; the hardest on purpose, met about 15%), Skylight 2 stops (to 15), Zigzag
     hold under 6 (to 11); the finale Deep End, Toolbox and Skylight to 21. Chapter 4 (Q3 a, P12-23 and the owner,
     `docs/qa/phase12-challenges.md`: Normal about 45%, Hard about 33%): Overclock race to 11 before 10, Long Shadow
     comeback from 0-1 (to 15; was 0-2), Glitch 2 stops (to 15), Updraft hold under 6 (to 11), Halfcourt fire with
