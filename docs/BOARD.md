@@ -7,9 +7,9 @@ basketball intelligence (answers)"). The plan is `docs/ai-plan.md`. The Phase 12
 `docs/board-phase6.md`, Phase 5: `docs/board-phase5.md`, Phase 4: `docs/board-phase4.md`, Phase 3:
 `docs/board-phase3.md`, Phase 2: `docs/board-phase2.md`, Phase 1: `docs/board-phase1.md`).
 
-**STATUS: CHECK-IN.** Every Phase 13 task is done except the publish (P13-22, coordinator) and the two test-output
-bugs P13-B1 / P13-B2 (carried over). The owner's summary is `docs/phase13-summary.md` (P13-21, 2026-12-07), with
-questions Q1-Q4 and the three Phase 12 questions still open.
+**STATUS: PHASE 13 SHIPPED (2026-12-10).** Every Phase 13 task is done; the web game and the APK are published
+(P13-22). The owner answered the check-in Q1-Q4 (VISION "Phase 13 check-in (answers)", applied in P13-25). Carried
+over: the test-output bugs P13-B1 / P13-B2 and the three Phase 12 questions. Next: monetization M-1..M-6.
 
 Scope (`docs/ai-plan.md`):
 1. **A read layer for every CPU player** (part 1): shot value, game point, shot clock, the open teammate, drive
@@ -45,7 +45,7 @@ Scope (`docs/ai-plan.md`):
   the game count per cell and the standard error.
 
 ## Todo
-- P13-22 (publish), P13-B1, P13-B2 (test output only; may move to the next phase).
+- P13-B1, P13-B2 (test output only; carried to the next phase).
 
 ## Doing
 
@@ -402,9 +402,9 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   it, known issues, 2-4 questions | P13-20
   Done: `docs/phase13-summary.md` (Q1 trip late stages, Q2 Chapter 3 Hard, Q3 Freight Hard, Q4 Firewall Normal; the
   Phase 12 Q1, Q2, Q4 carried over); the REVIEW rows reviewed and moved to DONE (see "Done" above).
-- **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
+- **P13-22** | DONE | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check | 2026-12-10 on 6bbd806: Chromium touch check (title, QUICK GAME, a Normal game by joystick and buttons, no console errors), gh-pages published, web ZIP and debug APK in `build/release/` |
   P13-21
-- **P13-25** | REVIEW | Check-in answers applied and measured | qa | `scripts/legends_data.gd`, `scripts/story_text.gd`
+- **P13-25** | DONE | Check-in answers applied and measured | qa | `scripts/legends_data.gd`, `scripts/story_text.gd`
   (data only), `docs/qa/phase13-checkin.md` | VISION "Phase 13 check-in (answers)": Q3 a Freight `limit` 7 -> 6 (Hard
   and Normal), Q2 a Stretch race harder (data, `their_target` 9 first), Q1 a 32 more late lower-bound ramp games on
   Normal (no STAGE_AVG change) | P13-21
