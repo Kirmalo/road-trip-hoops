@@ -404,10 +404,17 @@ ratingtest, legendtest, twisttest, readtest, styletest OK. P13-17 / P13-20 rerun
   Phase 12 Q1, Q2, Q4 carried over); the REVIEW rows reviewed and moved to DONE (see "Done" above).
 - **P13-22** | TODO | Publish | coordinator | `gh-pages`, `build/release/` | web and APK after a touch check |
   P13-21
-- **P13-25** | DOING | Check-in answers applied and measured | qa | `scripts/legends_data.gd`, `scripts/story_text.gd`
+- **P13-25** | REVIEW | Check-in answers applied and measured | qa | `scripts/legends_data.gd`, `scripts/story_text.gd`
   (data only), `docs/qa/phase13-checkin.md` | VISION "Phase 13 check-in (answers)": Q3 a Freight `limit` 7 -> 6 (Hard
   and Normal), Q2 a Stretch race harder (data, `their_target` 9 first), Q1 a 32 more late lower-bound ramp games on
   Normal (no STAGE_AVG change) | P13-21
+  REVIEW (`docs/qa/phase13-checkin.md`; 387 games, all FINAL exit 0, 0 script errors, 0 shot clock): Freight `limit`
+  6 ("UNDER 6", unlock "Under six"): Hard 58.3% (24; was 83, P12 30), Normal 79.2% (24; P12 65), WATCH. Stretch: 11
+  before 9 read Hard 37.5 / Normal 66.7 (48 each), so the pick is 13 before 11 (target 13, `their_target` 11, unlock
+  "Thirteen before eleven"): Hard 43.8% / Normal 45.8% (48 each; was 85 / 77). Chapter 3 Hard 43.4% (228: the other 5
+  remeasured, 23 more each, pooled with P13-20) vs 40.0. Ramp lower Normal stages 5-8: 13/32 new, 32/56 = 57.1%
+  combined vs 50 (+1.1 SE): keep `STAGE_AVG`. legendtest OK, legends-test (Normal and Hard) LEGENDS END. CLAUDE.md
+  and legends-plan.md still say Freight 7 / Stretch 11-10 (coordinator)
 
 ### Ball call (owner Q3: a wide-open CPU teammate calls for the ball, visual only)
 - **P13-23** | DONE | Ball call looks (preview) | art | `tools/art/make_ball_call.py` (new), `docs/art/ball_call_v1.png`
