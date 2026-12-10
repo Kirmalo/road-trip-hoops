@@ -587,10 +587,10 @@ const SCENES := {
 			"text": "The shot clock squeaks. Find me in the Hall and I'll teach your crew the extra pass: the shot after it falls more."},
 	],
 
-	# Stretch's challenge won (reach 11 before his crew gets 9)
+	# Stretch's challenge won (reach 13 before his crew gets 11)
 	"lg_stretch_unlock": [
 		{"who": "lg_stretch", "side": "right",
-			"text": "Eleven before nine. I set the screen, I stepped back to the line, I waited... and you were already at eleven."},
+			"text": "Thirteen before eleven. I set the screen, I stepped back to the line, I waited... and you were already at thirteen."},
 		{"who": "ud_tank", "side": "left", "mood": "happy",
 			"text": "You stood so far from the rim, I forgot I was supposed to guard you."},
 		{"who": "lg_stretch", "side": "right",
