@@ -153,6 +153,7 @@ tablet with a joystick and two buttons.
 | Phase 13 SHOOTER defense (after P13-B3) | P13-B3 balanced SHOOTER by making his defense neutral (about 48% wins); every weak-defense version was about 40%. Owner: SHOOTER stays a weak defender, as planned. Bring the weaker defense back and balance him another way in the full retune (P13-14); he may end a little below the other types |
 | Phase 13 owner check 1 (feel) | The owner played the preview (`/preview/`, 70b6a45: the read brain, types, boss playstyles, ball call, the first-pass Hard and Easy rows) and likes it as it is. Asked which build: the preview. Phase 13 goes on from there: the full retune (P13-14..16, 200+ games per level; keep the preview's feel, no big swings), SHOOTER back to a weak defender, then ship it to the main game and the APK |
 | Phase 13 owner check 2 (numbers) | The owner took every retune change (docs/qa/phase13-levels.md, -levels-b.md, -ramp.md, -quick-eras.md, -challenges.md; stand-in human, RED win share): LEGEND the quarter-step `READ_LEGEND` (68.0% of 100 games; the half step played 61.9%); `READ_HARD` and `READ_LEGEND` off in Legends games (they read plain Hard: with READ_HARD Hard challenges were met 49% against 40%); Firewall `min` 4 -> 5 (about 14%, the story says five again); the Present `challenge_avg` 72 -> 74 (Ch3 Normal 58 -> 50). Kept the rest: `READ_NORMAL` (Normal 36.2%), `READ_EASY` x0.97 / 0.90 / 0.88 (Easy 22.0%), Hard unchanged (47.4%), SHOOTER a weak defender with closeout 1.0 (48.0% v ALL-AROUND 54.3%, 38.5% of his shots threes), `STAGE_AVG` unchanged, the era teams as they now play (Present about 51% v the crews, Grandfathers about 59% on OLD GYM) |
+| Phase 13 check-in (answers) | Owner, on `docs/phase13-summary.md`: Q1 a, the late trip cities on Normal with the weakest crew: measure 32 more late-stage games before changing anything. Q2 a, Chapter 3 on Hard: make Stretch's race harder on both levels (data only), then measure again. Q3 a, Freight: hold him under 6 instead of 7 on both levels, measure Normal too, update his story line. Q4 a, Firewall stays at score 5 (the hardest of Chapter 4 on purpose). Phase 12 Q1, Q2 and Q4 still open |
 
 ## Technical constraints
 - Godot 4.3+ (GDScript), GL Compatibility renderer, 1280x720 landscape. See `CLAUDE.md` for code conventions.
@@ -270,7 +271,7 @@ level), replays of beaten city games from the map, the ramp retuned, 1.0.0 saves
   over a wide-open CPU teammate while you hold the ball, Q4 Easy and Normal also read the floor less well, Q5 man-to-man
   by slot for LOCKDOWN or he picks up the best scorer. Also approve the types table (2.3), the legend shape rule (2.4)
   and the boss playstyles (3).
-- Phase 13 check-in (`docs/phase13-summary.md` "Open for the owner", from the WATCH items of `docs/qa/phase13.md`):
+- (Answered 2026-12-10, see "Phase 13 check-in (answers)") Phase 13 check-in (`docs/phase13-summary.md` "Open for the owner", from the WATCH items of `docs/qa/phase13.md`):
   Q1 the last four trip cities on Normal with the weakest crew (79% lost in the test, Phase 12 50%: measure 32 more
   games first, lower Seattle / Los Angeles / New York by 2 now, or keep), Q2 Chapter 3 on Hard plays like its Normal
   (a harder Stretch race on both levels, a Hard-only change, or keep), Q3 Freight on Hard met 83% (hold under 6 on both
